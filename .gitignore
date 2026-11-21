@@ -1,0 +1,25 @@
+# macOS Systemdateien
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+
+# Thumbnails & Spotlight
+._*
+.Spotlight-V100
+.Trashes
+
+
+# Umgebungsvariablen (.env)
+.env
+.env.*
+!.env.example
+
+# Jupyter Notebook Caches & temporäre Dateien
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+**/.ipynb_checkpoints/
+.jupyter/
+.ipython/
+profile_default/
+ipython_config.py
