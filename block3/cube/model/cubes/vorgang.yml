@@ -1,0 +1,134 @@
+# Zentrum des Modells: ein Vorgang je Tat. Alle anderen Tabellen hängen über vorgangsnummer daran.
+cubes:
+  - name: vorgang
+    description: >
+      Polizeilicher Vorgang (eine Tat) aus der Delikterfassung. Enthält Delikt, Tatzeit, Tatort,
+      Schaden und Bearbeitungsstand. Ausgangspunkt für alle Zählungen über Taten.
+    sql: "SELECT * FROM read_parquet('s3://silver/delikterfassung/vorgang.parquet')"
+
+    joins:
+      - name: beteiligung
+        sql: "{CUBE}.vorgangsnummer = {beteiligung}.vorgangsnummer"
+        relationship: one_to_many
+      - name: fahrzeug
+        sql: "{CUBE}.vorgangsnummer = {fahrzeug}.vorgangsnummer"
+        relationship: one_to_many
+      - name: diebesgut
+        sql: "{CUBE}.vorgangsnummer = {diebesgut}.vorgangsnummer"
+        relationship: one_to_many
+      - name: beweismittel
+        sql: "{CUBE}.vorgangsnummer = {beweismittel}.vorgangsnummer"
+        relationship: one_to_many
+      - name: beamter
+        sql: "{CUBE}.sachbearbeiter_id = {beamter}.beamter_id"
+        relationship: many_to_one
+
+    measures:
+      - name: anzahl
+        description: Anzahl Vorgänge (Taten)
+        type: count
+      - name: anzahl_aufgeklaert
+        description: Vorgänge mit ermittelten Tatverdächtigen
+        type: count
+        filters:
+          - sql: "{CUBE}.aufgeklaert = true"
+      - name: aufklaerungsquote
+        description: Anteil aufgeklärter Vorgänge (0–1)
+        type: number
+        sql: "1.0 * {anzahl_aufgeklaert} / NULLIF({anzahl}, 0)"
+        format: percent
+      - name: anzahl_versuch
+        description: Vorgänge, bei denen es beim Versuch blieb
+        type: count
+        filters:
+          - sql: "{CUBE}.versuch = true"
+      - name: schaden_summe
+        description: Summe des bezifferten Schadens in Euro
+        type: sum
+        sql: schaden_eur
+        format: currency
+      - name: schaden_durchschnitt
+        description: Durchschnittlicher bezifferter Schaden in Euro
+        type: avg
+        sql: schaden_eur
+        format: currency
+
+    dimensions:
+      - name: vorgangsnummer
+        description: "Schlüssel, Format <Kfz-Kürzel>-<Jahr>-<Nummer>, z. B. AC-2016-177811"
+        sql: vorgangsnummer
+        type: string
+        primary_key: true
+        public: true
+      - name: dienststelle
+        description: Aufnehmende Polizeibehörde
+        sql: dienststelle
+        type: string
+      - name: delikt
+        description: >
+          Grunddelikt. Werte: besonders_schwerer_diebstahl, diebstahl, diebstahl_aus_kfz,
+          diebstahl_kfz, hehlerei, raeuberische_erpressung, raeuberischer_diebstahl, raub,
+          sonstiges, wohnungseinbruchdiebstahl
+        sql: delikt
+        type: string
+      - name: versuch
+        sql: versuch
+        type: boolean
+      - name: gewalt_drohung
+        description: "Werte: drohung, gewalt, gewalt_und_drohung, keine, waffe_mitgefuehrt"
+        sql: gewalt_drohung
+        type: string
+      - name: bewaffnet
+        sql: bewaffnet
+        type: boolean
+      - name: bandenmaessig
+        description: Bandenmäßige Begehung; leer, wenn die Tat unaufgeklärt ist
+        sql: bandenmaessig
+        type: boolean
+      - name: tatzeit
+        description: Beginn des Tatzeitraums
+        sql: tatzeit_von
+        type: time
+      - name: tatzeit_bis
+        description: Ende des Tatzeitraums
+        sql: tatzeit_bis
+        type: time
+      - name: meldezeit
+        description: Eingang der Anzeige
+        sql: meldezeit
+        type: time
+      - name: tatort_art
+        description: >
+          Tatörtlichkeit. Werte: bank_tankstelle, geschaeft_supermarkt, gewerbe_baustelle,
+          keller_garage_nebengebaeude, kfz, oeffentlicher_raum, sonstiges, wohnung_haus
+        sql: tatort_art
+        type: string
+      - name: tatort_gemeinde
+        description: Gemeinde bzw. Stadtteil des Tatorts
+        sql: tatort_gemeinde
+        type: string
+      - name: tatort_strasse
+        sql: tatort_strasse
+        type: string
+      - name: tatmittel
+        description: Freitext, mehrere Einträge durch "; " getrennt
+        sql: tatmittel
+        type: string
+      - name: sachverhalt
+        description: Kurzsachverhalt (Freitext)
+        sql: sachverhalt
+        type: string
+      - name: sachbearbeiter_dienstgrad
+        description: Dienstgrad des Sachbearbeiters zum Zeitpunkt des Vorgangs
+        sql: sachbearbeiter_dienstgrad
+        type: string
+      - name: status
+        description: >
+          Bearbeitungsstand. Werte: "abgeschlossen – Abgabe an die Staatsanwaltschaft",
+          "eingestellt – Täter unbekannt (§ 170 Abs. 2 StPO)"
+        sql: status
+        type: string
+      - name: aufgeklaert
+        description: true = Tatverdächtige ermittelt
+        sql: aufgeklaert
+        type: boolean

@@ -1,0 +1,126 @@
+# Block 3 – „Wir bauen ein Mini-Palantir“
+
+IIS · WS 2026/27 · Vorlesungstag 12.12.2026
+
+Ein lokales Ermittlungs-Assistenzsystem auf fiktiven Polizeidaten. Thema des Tages ist
+Context Engineering: Was gelangt in den Kontext eines LLM, und wie verbessert mehr
+semantische Beschreibung (Vektorsuche → Graph → Ontologie → Semantic Layer) die Antworten?
+
+## Überblick
+
+```mermaid
+flowchart LR
+  G[generator/<br/>nur Dozent] --> H[daten/bronze/<br/>Akten + CSV]
+  H -->|bronze-upload| B[(s3://bronze)]
+  B -->|silber-tabellen| P[(silver: Parquet)]
+  B -->|ingest-vektor| L[(silver: LanceDB)]
+  B -->|ingest-graph| K[(silver: LadybugDB)]
+  R[(silver: RDF)] -->|rdf-load| O[Oxigraph]
+  P --> C[Cube]
+  L & K --> RA[rag-agent :8080]
+  C --> CA[cube-agent :8081]
+  LLM[Ollama / oMLX<br/>auf dem Rechner] --- RA & CA
+```
+
+| Verzeichnis | Inhalt | Wer |
+|---|---|---|
+| `generator/` | Erzeugt die Datenbasis aus Strafurteilen (Akten + Delikterfassung) | nur Dozent |
+| `daten/bronze/` | Rohdaten: 267 Akten (1.446 Dokumente), 7 CSV-Tabellen | alle |
+| `ingestor/` | Jobs der Datenplattform: Upload, Bronze → Silber, Verbindungstest | alle |
+| `cube/` | Semantic Layer: Cubes und Views über der Delikterfassung | alle |
+| `agents/` | Agenten, die die Plattform nutzen (RAG, Cube) | alle |
+| `notebooks/` | Notebooks zum Tag | alle |
+| `schema/` | JSON-Schema der Fall-Extraktion (Generator) | nur Dozent |
+| `fahrplan_block3.md` | Planung des Tages | nur Dozent |
+
+`daten/arbeit/`, `daten/gold_standard/`, `daten/bronze/urteile/` und `.env` gehören nicht in das Repository für Studierende.
+
+## Voraussetzungen
+
+- Docker Desktop (oder Docker Engine mit Compose v2)
+- Ollama **oder** oMLX nativ auf dem Rechner (Container haben unter macOS keinen GPU-Zugriff)
+- Modelle, für Ollama z. B.:
+  ```
+  ollama pull qwen3.5:4b
+  ollama pull bge-m3
+  ```
+- Optional `.env` aus `.env.example` anlegen (LLM-Engine, Modellnamen, Zugangsdaten). Ohne `.env` gelten die Defaults für Ollama.
+
+Unter Linux muss Ollama auf allen Schnittstellen lauschen (`OLLAMA_HOST=0.0.0.0`), damit die Container es über `host.docker.internal` erreichen.
+
+## Schnellstart
+
+```bash
+# 1. Datenplattform starten (RustFS, Oxigraph, Cube)
+docker compose up -d --build
+
+# 2. Verbindung prüfen – Ziel: 5/5
+docker compose run --rm check
+
+# 3. Daten laden und nach Silber bringen
+docker compose run --rm bronze-upload
+docker compose run --rm silber-tabellen
+docker compose run --rm ingest-vektor
+docker compose run --rm ingest-graph --vorgaenge 5      # Teilmenge; Vollauf dauert Stunden
+
+# 4. Agenten starten
+docker compose -f docker-compose.agents.yml up -d --build
+```
+
+## Dienste und Adressen
+
+| Dienst | Adresse | Zweck |
+|---|---|---|
+| RustFS | http://localhost:9001 (Konsole), :9000 (S3-API) | Objektspeicher, Buckets `bronze` und `silver` |
+| Oxigraph | http://localhost:7878 | SPARQL-Endpunkt mit Weboberfläche |
+| Cube | http://localhost:4000 (Playground), :15432 (SQL-API) | Semantic Layer über Parquet |
+| rag-agent | http://localhost:8080/docs | Fragen an die Akten (Vektor / Graph / hybrid) |
+| cube-agent | http://localhost:8081/docs | Kennzahlen-Fragen über Cube |
+
+Zugangsdaten für die RustFS-Konsole stehen in `.env` (Standard `rustfsadmin` / `rustfsadmin`, nur lokal verwenden).
+
+## Zwei Compose-Dateien
+
+| Datei | Projekt | Inhalt |
+|---|---|---|
+| `docker-compose.yml` | `mini-palantir` | Datenplattform: Dauerdienste + Jobs (Profil `jobs`) |
+| `docker-compose.agents.yml` | `mini-palantir-agents` | Agenten |
+
+Die Agenten docken an das Netz `mini-palantir` an, das die Plattform anlegt. Deshalb immer zuerst
+die Plattform starten. Agenten haben weder Volumes noch Abhängigkeiten auf die Plattform; sie
+sprechen sie nur über S3, SPARQL oder die Cube-API an.
+
+## Aufbau der Speicherschichten
+
+```
+s3://bronze/
+  akten/<Vorgangsnummer>/*.txt          Ermittlungsakten (Freitext)
+  delikterfassung/*.csv                 Export Vorgangsbearbeitung
+s3://silver/
+  delikterfassung/*.parquet             typisierte Tabellen (silber-tabellen)
+  lancedb/chunks, lancedb/entities      Vektorindex (ingest-vektor, ingest-graph)
+  graph/extraction/**/*.json            LLM-Extraktion je Dokument (Cache)
+  graph/knowledge.lbug                  Property-Graph (LadybugDB)
+  graph/manifest.json                   Kennzahlen zum Graphen
+  rdf/*.ttl                             Ontologie und RDF-Daten (folgt)
+```
+
+## Aufräumen
+
+```bash
+docker compose -f docker-compose.agents.yml down
+docker compose down            # Daten in den Volumes bleiben erhalten
+docker compose down -v         # löscht auch S3- und Oxigraph-Daten
+```
+
+## Datenquelle und Lizenz
+
+Die Akten sind aus Strafurteilen von [Open Legal Data](https://openlegaldata.io) (ODbL 1.0)
+rekonstruiert. Alle Personen, Orte, Kennzeichen und Nummern sind fiktiv. Details in
+`daten/bronze/README.md`.
+
+## Status (01.12.2026)
+
+Die Skripte sind einzeln geprüft (Cypher gegen LadybugDB, LanceDB-Operationen, Werkzeugschleife
+mit Attrappen). Der Gesamtstack in Docker, das Cube-Modell und die LLM-Aufrufe sind noch nicht
+im Zusammenspiel getestet.

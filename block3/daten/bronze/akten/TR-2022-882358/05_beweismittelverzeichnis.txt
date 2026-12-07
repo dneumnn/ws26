@@ -1,0 +1,10 @@
+Beweismittelverzeichnis – Vorgang TR-2022-882358 – Polizeipräsidium Trier
+
+ASS-TR-2022-882358-01 | dna_spur | DNA-Mischspur an einem am Tatort sichergestellten Mundschutz, Hauptspurenverursacher K... (Treffer über niederländische DNA-Datei, 16 Markersysteme)
+ASS-TR-2022-882358-02 | dna_spur | Blutspur an einem aufgerissenen Karton in der Lagerhalle, S... zugeordnet
+ASS-TR-2022-882358-03 | telefon_funkzelle | Funkzellenauswertung: Rufnummern von K... und S... waren in beiden Tatortfunkzellen eingeloggt (Kreuztreffer)
+ASS-TR-2022-882358-04 | telefon_funkzelle | Auswertung des Handys von S...: WhatsApp-Telefonate und Telefonate mit K... am Tatabend und in der Tatnacht sowie am 13./14.05.2022
+ASS-TR-2022-882358-05 | video_foto | Radarfotos auf der A1 am 07.05.2022 um 22:00:30 Uhr: K... am Steuer eines weißen Lkw, zwei Sekunden später J... K... im zweiten Lkw mit unbekanntem Beifahrer
+ASS-TR-2022-882358-06 | video_foto | Kameraaufzeichnungen der ARAL-Tankstelle und einer freien Tankstelle: zwei weiße Lkw und schwarzer Kleintransporter mit gelben Kennzeichen
+ASS-TR-2022-882358-07 | schuh_werkzeugspur | Schuhabdruckspuren auf Palettenwagen, Bürostuhl und Folienwickelmaschine sowie Hebelspuren am Fenster (für eine umfassende kriminaltechnische Untersuchung ungeeignet)
+ASS-TR-2022-882358-08 | video_foto | Videoaufzeichnung der Innenkamera der Lagerhalle bis zur Demontage (Lichtkegel vom Dach, Tonspur)

@@ -1,0 +1,27 @@
+cubes:
+  - name: beamter
+    description: >
+      Sachbearbeitende Beamtinnen und Beamte. Der Dienstgrad steht im Vorgang,
+      weil er sich über die Jahre ändert.
+    sql: "SELECT * FROM read_parquet('s3://silver/delikterfassung/beamter.parquet')"
+
+    measures:
+      - name: anzahl
+        type: count
+
+    dimensions:
+      - name: beamter_id
+        sql: beamter_id
+        type: string
+        primary_key: true
+        public: true
+      - name: anrede
+        sql: anrede
+        type: string
+      - name: name
+        description: Vor- und Nachname
+        sql: name
+        type: string
+      - name: dienststelle
+        sql: dienststelle
+        type: string

@@ -1,0 +1,109 @@
+# Views = die Schnittstelle, die der cube_agent sieht.
+# Cubes beschreiben die Daten, Views legen fest, was nach außen sichtbar ist.
+# Bewusst NICHT freigegeben: Geburtsdatum, Adresse und Telefon von Personen
+# (Datensparsamkeit, „Rechte“ in der Context-Formel). Die Cubes selbst bleiben vollständig.
+#
+# Je View genau ein Pfad mit 1:n – so entstehen keine Kreuzprodukte zwischen
+# Fahrzeugen, Sachen und Personen desselben Vorgangs.
+
+views:
+  - name: vorgaenge
+    description: Taten mit Delikt, Zeit, Ort, Schaden, Aufklärung und Sachbearbeitung. Für Zählungen und Quoten.
+    cubes:
+      - join_path: vorgang
+        includes: "*"
+      - join_path: vorgang.beamter
+        prefix: true
+        includes:
+          - name
+
+  - name: beteiligte
+    description: >
+      Personen in ihren Rollen je Vorgang. Für Fragen wie „Welche Person ist in mehreren
+      Vorgängen tatverdächtig?“ (beteiligung_anzahl_vorgaenge mit Filter > 1).
+    cubes:
+      - join_path: vorgang
+        includes:
+          - vorgangsnummer
+          - delikt
+          - tatzeit
+          - tatort_gemeinde
+          - aufgeklaert
+          - anzahl
+      - join_path: vorgang.beteiligung
+        prefix: true
+        includes:
+          - rolle
+          - anzahl_personen
+          - anzahl_vorgaenge
+      - join_path: vorgang.beteiligung.person
+        prefix: true
+        includes:
+          - person_id
+          - name
+          - geschlecht
+          - wohnort
+          - beruf_oder_geschaeft
+
+  - name: fahrzeuge
+    description: >
+      Fahrzeuge je Vorgang. Dasselbe Kennzeichen in mehreren Vorgängen
+      (fahrzeug_anzahl_vorgaenge > 1) deutet auf eine Querverbindung.
+    cubes:
+      - join_path: vorgang
+        includes:
+          - vorgangsnummer
+          - delikt
+          - tatzeit
+          - tatort_gemeinde
+          - aufgeklaert
+          - anzahl
+      - join_path: vorgang.fahrzeug
+        prefix: true
+        includes:
+          - kennzeichen
+          - art
+          - marke_modell
+          - farbe
+          - rolle
+          - anzahl
+          - anzahl_vorgaenge
+
+  - name: sachen
+    description: Entwendete Gegenstände je Vorgang mit Kategorie, Wert und individueller Kennzeichnung.
+    cubes:
+      - join_path: vorgang
+        includes:
+          - vorgangsnummer
+          - delikt
+          - tatzeit
+          - tatort_gemeinde
+          - aufgeklaert
+          - anzahl
+      - join_path: vorgang.diebesgut
+        prefix: true
+        includes:
+          - beschreibung
+          - kategorie
+          - kennzeichnung
+          - anzahl
+          - wert_summe
+
+  - name: spuren
+    description: Beweismittel und Spuren je Vorgang.
+    cubes:
+      - join_path: vorgang
+        includes:
+          - vorgangsnummer
+          - delikt
+          - tatzeit
+          - tatort_gemeinde
+          - aufgeklaert
+          - anzahl
+      - join_path: vorgang.beweismittel
+        prefix: true
+        includes:
+          - asservaten_nr
+          - art
+          - beschreibung
+          - anzahl

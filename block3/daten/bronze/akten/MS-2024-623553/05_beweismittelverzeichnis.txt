@@ -1,0 +1,6 @@
+Beweismittelverzeichnis – Vorgang MS-2024-623553 – Polizeipräsidium Münster
+
+ASS-MS-2024-623553-01 | telefon_funkzelle | Funkzellenauswertung: Mobiltelefone von M., D. und I. in Tatortfunkzellen eingeloggt
+ASS-MS-2024-623553-02 | gps_ortung | GPS-Sender am VW Golf; Fahrten von Wohnanschriften der Täter in Tatortnähe
+ASS-MS-2024-623553-03 | durchsuchung | Kartenzahlungsbeleg des Geschädigten ZB. aus der entwendeten Skijacke bei Hausdurchsuchung in der Wohnung des A. aufgefunden
+ASS-MS-2024-623553-04 | sonstiges | Innenraumüberwachung im VW Golf: A. spricht über Tatort in AZ und die Jacke

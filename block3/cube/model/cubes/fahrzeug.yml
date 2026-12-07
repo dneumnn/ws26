@@ -1,0 +1,42 @@
+cubes:
+  - name: fahrzeug
+    description: >
+      Fahrzeuge mit Bezug zu einem Vorgang (Tatfahrzeug, gestohlen, gesichtet …).
+      Dasselbe Kennzeichen in mehreren Vorgängen ist ein Hinweis auf eine Querverbindung.
+    sql: "SELECT * FROM read_parquet('s3://silver/delikterfassung/fahrzeug.parquet')"
+
+    measures:
+      - name: anzahl
+        description: Anzahl Fahrzeugeinträge
+        type: count
+      - name: anzahl_vorgaenge
+        description: Anzahl verschiedener Vorgänge
+        type: count_distinct
+        sql: vorgangsnummer
+
+    dimensions:
+      - name: schluessel
+        sql: "{CUBE}.vorgangsnummer || '|' || {CUBE}.kennzeichen || '|' || {CUBE}.rolle"
+        type: string
+        primary_key: true
+      - name: vorgangsnummer
+        sql: vorgangsnummer
+        type: string
+      - name: kennzeichen
+        description: Amtliches Kennzeichen
+        sql: kennzeichen
+        type: string
+      - name: art
+        description: "Werte: fahrrad, kastenwagen_transporter, lkw, motorrad_roller, pkw, sonstiges"
+        sql: art
+        type: string
+      - name: marke_modell
+        sql: marke_modell
+        type: string
+      - name: farbe
+        sql: farbe
+        type: string
+      - name: rolle
+        description: "Bezug zur Tat. Werte: diebesgut, gesichtet, sonstiges, tatfahrzeug, tatort"
+        sql: rolle
+        type: string

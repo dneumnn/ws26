@@ -1,0 +1,5 @@
+Beweismittelverzeichnis – Vorgang LIP-2017-287821 – Kreispolizeibehörde Lippe
+
+ASS-LIP-2017-287821-01 | durchsuchung | Durchsuchung des Zimmers des Täter in der Tatnacht; dabei wurde eine Soft-Air-Pistole gefunden
+ASS-LIP-2017-287821-02 | telefon_funkzelle | Retrograde Verbindungsdaten eines auf den Zeugen G angemeldeten Anschlusses: um 00:11 Uhr in der Funkzelle Ortsmitte O eingebucht, für die Tatzeit selbst keine Geodaten
+ASS-LIP-2017-287821-03 | sichergestelltes_diebesgut | Portemonnaie des Zeugen Z mit der Bankkarte der Zeugin N, ein Jahr nach der Tat an einem Jugendtreffpunkt gefunden; keine Spuren

@@ -1,0 +1,4 @@
+Beweismittelverzeichnis – Vorgang MS-2024-835583 – Polizeipräsidium Münster
+
+ASS-MS-2024-835583-01 | telefon_funkzelle | Funkzellenauswertung: Mobiltelefone von M., D. und I. in Tatortfunkzellen eingeloggt
+ASS-MS-2024-835583-02 | gps_ortung | GPS-Sender am VW Golf; Fahrten von Wohnanschriften der Täter in Tatortnähe

@@ -1,0 +1,43 @@
+# Brückentabelle Vorgang ↔ Person (n:m), eine Zeile je Person und Rolle in einem Vorgang.
+cubes:
+  - name: beteiligung
+    description: >
+      Wer war in welcher Rolle an einem Vorgang beteiligt. Verbindet Vorgänge mit Personen;
+      über diese Tabelle findet man Personen, die in mehreren Vorgängen auftauchen.
+    sql: "SELECT * FROM read_parquet('s3://silver/delikterfassung/beteiligung.parquet')"
+
+    joins:
+      - name: person
+        sql: "{CUBE}.person_id = {person}.person_id"
+        relationship: many_to_one
+
+    measures:
+      - name: anzahl
+        description: Anzahl Beteiligungen (Person-Rolle-Vorgang)
+        type: count
+      - name: anzahl_personen
+        description: Anzahl verschiedener Personen
+        type: count_distinct
+        sql: person_id
+      - name: anzahl_vorgaenge
+        description: Anzahl verschiedener Vorgänge
+        type: count_distinct
+        sql: vorgangsnummer
+
+    dimensions:
+      - name: schluessel
+        sql: "{CUBE}.vorgangsnummer || '|' || {CUBE}.person_id || '|' || {CUBE}.rolle"
+        type: string
+        primary_key: true
+      - name: vorgangsnummer
+        sql: vorgangsnummer
+        type: string
+      - name: person_id
+        sql: person_id
+        type: string
+      - name: rolle
+        description: >
+          Rolle im Vorgang. Werte: anzeigeerstatter, geschaedigter, tatverdaechtiger,
+          tatverdaechtiger_gehilfe, tatverdaechtiger_hehlerei, zeuge
+        sql: rolle
+        type: string

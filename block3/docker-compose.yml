@@ -1,0 +1,155 @@
+# Mini-Palantir – DATENPLATTFORM (Infrastruktur + Pipelines) · IIS, WS 2026/27
+#
+# Agenten liegen getrennt in docker-compose.agents.yml und sprechen mit der Plattform
+# nur über das Netz "mini-palantir" (S3, SPARQL, Cube-API). Diese Datei zuerst starten.
+#
+# Dauerdienste:   docker compose up -d          → rustfs, oxigraph, cube
+# Jobs (einmalig, in dieser Reihenfolge):
+#   docker compose run --rm check               Verbindungstest (S3, LLM, Embeddings, Oxigraph, Cube)
+#   docker compose run --rm bronze-upload       ./daten/bronze → s3://bronze (legt Buckets an)
+#   docker compose run --rm silber-tabellen     Delikterfassung CSV → Parquet (s3://silver)
+#   docker compose run --rm ingest-vektor       Akten → Chunks + Embeddings (LanceDB)
+#   docker compose run --rm ingest-graph        Akten → LLM-Extraktion → LadybugDB (lange Laufzeit!)
+#   docker compose run --rm rdf-load            s3://silver/rdf/*.ttl|*.nt → Oxigraph
+# Optionen für die Ingest-Jobs werden angehängt, z. B.:
+#   docker compose run --rm ingest-graph --vorgaenge 20 --parallel 4
+#
+# Das LLM (Ollama oder oMLX) läuft NATIV auf dem Rechner, nicht in Docker:
+# Container haben unter macOS keinen Zugriff auf die GPU (Metal).
+# Einstellungen in .env (Vorlage: .env.example). Ohne .env gelten die Defaults (Ollama).
+
+name: mini-palantir
+
+x-env: &env
+  S3_ENDPOINT: http://rustfs:9000
+  AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-rustfsadmin}
+  AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+  AWS_DEFAULT_REGION: us-east-1
+  AWS_ALLOW_HTTP: "true"
+  BRONZE_BUCKET: ${BRONZE_BUCKET:-bronze}
+  SILVER_BUCKET: ${SILVER_BUCKET:-silver}
+  LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+  LLM_MODEL: ${LLM_MODEL:-qwen3.5:4b}
+  EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
+  OXIGRAPH_URL: http://oxigraph:7878
+  CUBE_URL: http://cube:4000
+
+x-job: &job
+  build: ./ingestor
+  image: mini-palantir/ingestor:1
+  profiles: ["jobs"]
+  restart: "no"
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment: *env
+  depends_on:
+    rustfs:
+      condition: service_healthy
+
+services:
+  # ---------------------------------------------------------------- Speicher
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    container_name: mp-rustfs
+    ports:
+      - "9000:9000"   # S3-API
+      - "9001:9001"   # Web-Konsole: http://localhost:9001
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+    volumes:
+      - rustfs_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  # ------------------------------------------------------ RDF / SPARQL 1.1
+  # Bereitstellungsschicht: Wahrheit sind die Turtle-Dateien in s3://silver/rdf/.
+  # rdf-load spielt sie per Graph Store Protocol ein (PUT = idempotent).
+  # Weboberfläche (YASGUI): http://localhost:7878
+  oxigraph:
+    image: ghcr.io/oxigraph/oxigraph:0.5.13
+    container_name: mp-oxigraph
+    command: ["serve", "--location", "/data", "--bind", "0.0.0.0:7878"]
+    ports:
+      - "7878:7878"
+    volumes:
+      - oxigraph_data:/data
+    restart: unless-stopped
+
+  # ------------------------------------------- Semantic Layer (Cube + DuckDB)
+  # Playground: http://localhost:4000   SQL-API (Postgres-Protokoll): localhost:15432
+  # Modelle: ./cube/model/*.yml lesen Parquet direkt aus s3://silver
+  cube:
+    image: cubejs/cube:v1.8.35
+    container_name: mp-cube
+    ports:
+      - "4000:4000"
+      - "15432:15432"
+    environment:
+      CUBEJS_DEV_MODE: "true"
+      CUBEJS_API_SECRET: ${CUBE_API_SECRET:-nur-lokal-aendern}
+      CUBEJS_PG_SQL_PORT: "15432"
+      CUBEJS_SQL_USER: ${CUBE_SQL_USER:-cube}
+      CUBEJS_SQL_PASSWORD: ${CUBE_SQL_PASSWORD:-cube}
+      CUBEJS_DB_TYPE: duckdb
+      CUBEJS_DB_DUCKDB_S3_ENDPOINT: rustfs:9000
+      CUBEJS_DB_DUCKDB_S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-rustfsadmin}
+      CUBEJS_DB_DUCKDB_S3_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      CUBEJS_DB_DUCKDB_S3_REGION: us-east-1
+      CUBEJS_DB_DUCKDB_S3_USE_SSL: "false"
+      CUBEJS_DB_DUCKDB_S3_URL_STYLE: path
+    volumes:
+      - ./cube:/cube/conf
+    depends_on:
+      rustfs:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------- Jobs
+  check:
+    <<: *job
+    entrypoint: ["python", "check.py"]
+
+  bronze-upload:
+    <<: *job
+    entrypoint: ["python", "bronze_upload.py"]
+    volumes:
+      - ./daten/bronze:/bronze:ro   # einzige Stelle, an der ein Host-Ordner gelesen wird
+
+  silber-tabellen:
+    <<: *job
+    entrypoint: ["python", "silber_tabellen.py"]
+
+  ingest-vektor:
+    <<: *job
+    entrypoint: ["python", "ingest.py", "vektor"]
+
+  ingest-graph:
+    <<: *job
+    entrypoint: ["python", "ingest.py", "graph"]
+
+  rdf-load:
+    <<: *job
+    entrypoint: ["python", "rdf_load.py"]
+    depends_on:
+      rustfs:
+        condition: service_healthy
+      oxigraph:
+        condition: service_started
+
+networks:
+  default:
+    name: mini-palantir   # fester Name, damit die Agenten-Datei andocken kann
+
+volumes:
+  rustfs_data:
+  oxigraph_data:

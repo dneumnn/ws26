@@ -1,0 +1,8 @@
+Beweismittelverzeichnis – Vorgang DO-1997-872064 – Polizeipräsidium Dortmund
+
+ASS-DO-1997-872064-01 | dna_spur | DNA-Hauptspur am Mittelteil des am Tatort zurückgelassenen schwarzen Strumpfes, identisch mit DNA-Muster des Täter; Beimengung passend zur Geschädigten
+ASS-DO-1997-872064-02 | dna_spur | DNA-Mischspur auf Folienabzug Nr. 26 von der Schlafcouch: Hauptspur der Geschädigten, Allele passend zum Täter
+ASS-DO-1997-872064-03 | sonstiges | Sichergestellte miteinander verbundene Kabelbinder im Gang an der Zimmertür; keine auswertbaren DNA-Spuren
+ASS-DO-1997-872064-04 | video_foto | Tatortlichtbilder vom Gang und Zimmer durch die Kriminaldauerwache
+ASS-DO-1997-872064-05 | sonstiges | Phantombild nach Angaben der Geschädigten (17.6.1997) und Lichtbildvorlage mit neun Bildern (2010), Geschädigte fand Ähnlichkeit beim Bild des Täter
+ASS-DO-1997-872064-06 | sonstiges | Rechtsmedizinisches Gutachten zu den Halsverletzungen: vereinbar mit Würgen, Drosselung unwahrscheinlich

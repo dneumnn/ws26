@@ -1,0 +1,139 @@
+vorgangsnummer,kennzeichen,art,marke_modell,farbe,rolle
+AUR-2021-540754,AUR-WY 9858,pkw,,,sonstiges
+BA-2020-228162,BA-NW 47,pkw,Opel Omega,silber,tatfahrzeug
+BN-2010-346840,BN-SD 6516,fahrrad,,silber,tatfahrzeug
+BN-2013-353282,BN-AR 6309,pkw,,,tatfahrzeug
+BN-2013-366090,BN-VS 9806,pkw,,dunkelblau,tatfahrzeug
+BN-2013-388595,BN-RL 4190,pkw,,,tatfahrzeug
+BN-2013-479257,BN-AR 6309,pkw,,,gesichtet
+BN-2013-479257,BN-VS 9806,pkw,,dunkelblau,tatfahrzeug
+BN-2013-751955,BN-AR 6309,pkw,,,tatfahrzeug
+BN-2013-793014,BN-VS 9806,pkw,,dunkelblau,tatfahrzeug
+BN-2013-873505,BN-VS 9806,pkw,,dunkelblau,tatfahrzeug
+BN-2013-907553,BN-DA 7771,pkw,,dunkel,tatfahrzeug
+BN-2016-416157,BN-AU 7995,pkw,N ###,weiß,tatort
+BN-2016-416157,BN-TR 6580,pkw,N2 ###,weiß,tatort
+BN-2017-200905,BN-DM 5308,pkw,,blau,tatort
+BN-2017-200905,BN-EK 4423,pkw,,,sonstiges
+BN-2017-200905,BN-ET 6020,pkw,N $-Klasse Typ ###,schwarz,tatort
+BN-2017-200905,BN-FC 4054,pkw,,blau,tatort
+BN-2017-200905,BN-GB 9020,pkw,C12 3er-Klasse,schwarz,tatort
+BN-2017-200905,BN-LB 5030,pkw,P3 Typ $-$/$$,grün,tatort
+BN-2017-200905,BN-MS 1132,pkw,,,tatort
+BN-2017-200905,BN-NU 2530,pkw,,schwarz,tatort
+BN-2017-200905,BN-XB 6036,pkw,C12 $#,schwarz,tatort
+BN-2017-200905,BN-XZ 3928,pkw,T18 Typ #$,blau,tatort
+BN-2022-114042,BN-VE 1136,sonstiges,Kompressor Kaeser M82,,diebesgut
+BN-2022-192906,BN-KM 8333,lkw,,,tatfahrzeug
+BN-2022-268673,BN-JK 2286,sonstiges,KFZ-Anhänger mit Bauaufzug,,diebesgut
+BN-2022-397138,BN-FE 6370,sonstiges,LKW-Anhänger,,diebesgut
+BN-2022-397138,BN-KM 718,lkw,Atego,,tatfahrzeug
+BN-2022-583237,BN-AG 1068,sonstiges,PKW-Anhänger Ifor Williams,,diebesgut
+BN-2022-583237,BN-BJ 9314,sonstiges,Radlader Komatsu SK 820,,diebesgut
+BN-2022-583237,BN-SM 5059,sonstiges,,,diebesgut
+BN-2022-999213,BN-AM 3289,lkw,Mercedes Benz Atego,,diebesgut
+BN-2022-999213,BN-BX 4027,sonstiges,PKW-Anhänger Blyss,,diebesgut
+BO-2012-627118,BO-SH 1975,pkw,,,tatfahrzeug
+BO-2012-750154,BO-SH 1975,pkw,,,tatfahrzeug
+BO-2016-186431,BO-RM 9869,pkw,Mercedes,,tatfahrzeug
+BO-2016-698349,BO-RM 9869,pkw,Mercedes,,tatfahrzeug
+D-2008-365499,D-EP 5841,pkw,BMW,,tatfahrzeug
+D-2018-300346,D-XY 867,pkw,,,sonstiges
+D-2018-366196,D-XE 2082,fahrrad,,,sonstiges
+D-2018-389803,D-CC 7987,pkw,,,tatort
+DO-2007-897478,DO-SD 5610,pkw,,,tatfahrzeug
+DO-2009-930249,DO-AX 3110,kastenwagen_transporter,VW Crafter,,diebesgut
+DO-2016-479432,DO-PL 5363,pkw,Mercedes (älteres Fahrzeug),,tatfahrzeug
+DO-2019-579710,DO-YL 9173,pkw,Toyota,,tatfahrzeug
+DO-2019-579710,DO-YZ 2021,pkw,Maserati,,tatfahrzeug
+DO-2023-908847,HSK-VY 2506,pkw,VW Up,weiß,gesichtet
+E-2015-185073,E-JP 9662,pkw,,grün,tatfahrzeug
+E-2015-388877,E-NF 1205,pkw,,grau,tatfahrzeug
+FR-2006-573970,FR-SW 8826,pkw,,,tatfahrzeug
+FS-2019-459791,FS-RT 5216,pkw,Mercedes (Miet-Pkw),,tatfahrzeug
+GI-2016-671658,GI-VG 5410,pkw,,,tatort
+GI-2016-889261,GI-VG 5410,pkw,,,tatort
+HA-2012-364277,HA-KF 8370,pkw,Audi A8,,tatfahrzeug
+HA-2012-364277,HA-SG 4076,pkw,Mercedes,,tatfahrzeug
+HA-2016-694283,HA-KJ 2037,sonstiges,,,sonstiges
+HA-2016-694283,HA-PC 4917,sonstiges,,,tatfahrzeug
+HA-2019-908726,HA-AF 2632,pkw,Ford Fiesta,,diebesgut
+HH-2023-103131,HH-BM 7742,sonstiges,E-Scooter (Mietfahrzeug),,tatfahrzeug
+HH-2023-230835,HH-BM 7742,sonstiges,E-Scooter (Mietfahrzeug),,tatfahrzeug
+HH-2023-480658,HH-BM 7742,sonstiges,E-Scooter (Mietfahrzeug),,tatfahrzeug
+HH-2023-563519,HH-BM 7742,sonstiges,E-Scooter (Mietfahrzeug),,tatfahrzeug
+HH-2023-563519,RD-UX 7526,pkw,,,gesichtet
+HSK-2016-860450,HSK-YV 1729,pkw,Taxi,,tatort
+HSK-2017-312385,HSK-UZ 8401,pkw,Taxi,,tatort
+HSK-2017-335124,HSK-EH 7058,pkw,Taxi,,tatort
+HSK-2024-360024,HSK-VY 2506,pkw,VW Up,weiß,tatfahrzeug
+HSK-2024-553136,HSK-VY 2506,pkw,VW Up,weiß,tatfahrzeug
+HSK-2024-907242,HSK-VY 2506,pkw,VW Up,weiß,tatfahrzeug
+HSK-2024-922464,HSK-TZ 6629,pkw,Funkstreifenwagen,,sonstiges
+HSK-2024-922464,HSK-VY 2506,pkw,VW Up,weiß,tatfahrzeug
+K-2006-635008,K-YA 3156,fahrrad,Drei-Gang-Damenfahrrad,grün,diebesgut
+K-2007-445168,K-KX 4173,motorrad_roller,"Kleinkraftrad ""Revanche""",gelb,diebesgut
+K-2007-445168,K-NR 2989,motorrad_roller,Vespa,silber,tatfahrzeug
+K-2015-433643,K-VU 1894,sonstiges,Wohnmobil,,tatort
+K-2015-617579,K-WH 5899,pkw,,,tatort
+K-2015-875930,K-FZ 2524,sonstiges,ICE 528,,tatort
+K-2015-913146,K-YF 8956,lkw,,,tatort
+K-2016-172579,K-JF 3447,pkw,Ford Kuga,,tatfahrzeug
+K-2016-172579,K-UC 6990,pkw,Mercedes AMG,,diebesgut
+K-2016-202419,K-BJ 6788,sonstiges,Zug 75027 der NordWestBahn,,tatort
+K-2016-471046,BN-VS 9806,pkw,,dunkelblau,gesichtet
+K-2016-497706,K-LA 838,pkw,Opel Astra,,diebesgut
+K-2016-498557,K-LC 4203,pkw,Range Rover,,tatfahrzeug
+K-2016-577605,K-BG 2320,pkw,Audi A4,,tatfahrzeug
+K-2016-577605,K-PH 501,pkw,VW Golf 7,,sonstiges
+K-2016-577605,K-RY 8159,kastenwagen_transporter,Ford Transit,,tatfahrzeug
+K-2016-577605,K-VS 5979,kastenwagen_transporter,Fiat Ducato (gepanzert),,tatort
+K-2016-692770,K-LW 5440,pkw,VW Tiguan,,diebesgut
+K-2016-801586,K-PM 9019,pkw,Audi A6 (von X. angemietet),,tatfahrzeug
+K-2021-173648,K-KF 9953,pkw,,,sonstiges
+K-2024-681312,K-ZH 4011,sonstiges,"Straßenbahn Linie 9, Waggon Wagennummer 4108",,tatort
+KR-2011-516159,KR-VA 8343,fahrrad,,,sonstiges
+KS-2019-922020,KS-DN 9583,pkw,,,sonstiges
+LA-2020-458181,LA-VY 9497,pkw,Seat Leon,,tatfahrzeug
+LA-2020-585038,LA-VY 9497,pkw,Seat Leon,,tatfahrzeug
+LG-2024-579732,LG-GT 6831,pkw,,,tatfahrzeug
+LM-2021-661366,LM-XC 9595,pkw,Peugeot 207,,sonstiges
+MG-2012-301400,MG-ZV 158,pkw,Audi A 4,,tatfahrzeug
+MG-2012-408368,MG-ZV 158,pkw,Audi A 4,,tatfahrzeug
+MG-2012-440714,MG-ZV 158,pkw,Audi A 4,,tatfahrzeug
+MG-2012-633903,MG-ZV 158,pkw,Audi A 4,,tatfahrzeug
+MG-2012-956744,MG-ZV 158,pkw,Audi A 4,,tatfahrzeug
+MS-2013-200789,MS-HZ 9023,pkw,Mercedes Benz C-Klasse Kombi (Kennzeichen nicht für dieses Fahrzeug ausgegeben),dunkel,tatfahrzeug
+MS-2013-852559,MS-HZ 9023,pkw,Mercedes Benz C-Klasse Kombi (Kennzeichen nicht für dieses Fahrzeug ausgegeben),dunkel,tatfahrzeug
+MS-2023-236376,MS-FN 4224,pkw,,,tatfahrzeug
+MS-2024-132773,MS-EG 31,pkw,,,tatfahrzeug
+MS-2024-235440,MS-HF 1596,pkw,VW Golf,,tatfahrzeug
+MS-2024-299943,MS-JF 8071,pkw,,,tatfahrzeug
+MS-2024-510314,MS-LA 9442,pkw,,,tatfahrzeug
+MS-2024-623553,MS-HF 1596,pkw,VW Golf,,tatfahrzeug
+MS-2024-835583,MS-HF 1596,pkw,VW Golf,,tatfahrzeug
+OL-2014-250579,OL-EV 5532,pkw,,,tatfahrzeug
+OL-2015-322626,OL-EV 5532,pkw,,,tatfahrzeug
+OL-2015-358596,OL-EV 5532,pkw,,,tatfahrzeug
+OL-2015-810591,OL-EV 5532,pkw,,,tatfahrzeug
+OL-2015-923759,OL-EV 5532,pkw,,,tatfahrzeug
+PB-2022-908661,PB-XN 8588,pkw,Volvo XC 70,,diebesgut
+RD-2022-337617,RD-RA 37,pkw,,,tatfahrzeug
+RD-2022-337617,RD-UX 7526,pkw,,,tatfahrzeug
+RD-2022-447376,RD-EP 3348,sonstiges,,,tatfahrzeug
+RD-2022-635895,RD-UX 7526,pkw,,,tatfahrzeug
+STD-2018-288708,STD-CV 2520,lkw,"Daimler Chrysler (""12-Tonner"")",,tatfahrzeug
+STD-2018-288708,STD-EL 9176,lkw,,,tatfahrzeug
+STD-2018-992230,STD-CV 2520,lkw,"Daimler Chrysler (""12-Tonner"")",,tatfahrzeug
+STD-2018-992230,STD-FM 6561,lkw,,,tatfahrzeug
+TR-2022-882358,TR-LK 4506,lkw,,weiß,tatfahrzeug
+TR-2022-882358,TR-LY 9183,kastenwagen_transporter,,schwarz,tatfahrzeug
+TR-2022-882358,TR-WY 7203,lkw,,weiß,tatfahrzeug
+TR-2022-989308,TR-DJ 5814,pkw,Mercedes GLE 350D 4matic,schwarz,tatfahrzeug
+TR-2022-989308,TR-ME 5020,lkw,,,tatort
+TR-2022-989308,TR-MR 5457,kastenwagen_transporter,Mercedes Vito,schwarz,tatfahrzeug
+W-2016-438600,W-CR 9412,pkw,Streifenwagen,,sonstiges
+W-2016-438600,W-WU 1996,pkw,Streifenwagen,,sonstiges
+W-2016-953439,W-MY 4800,pkw,,,tatort
+W-2022-206256,W-WW 6667,sonstiges,Bus der Linie N01,,tatort
+W-2023-271966,W-MP 2536,pkw,Audi A4 Avant Kombilimousine (Mietwagen),schwarz,tatfahrzeug

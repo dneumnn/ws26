@@ -1,0 +1,28 @@
+Polizeipräsidium Bochum
+Kriminalkommissariat Spurensicherung
+Vorgangsnummer: BO-2013-462088
+
+TATORTBEFUNDBERICHT
+
+Datum: 13.12.2013, 20:34 Uhr
+Bearbeitet durch: KHKin Ayşe Schumacher
+
+Gegenstand: Rauscheibliche Erpressung
+Tatort: Fliederweg 29, Bochum-Linden
+
+Lage und Zugang
+Der Tatort befindet sich im Stadtteil Bochum-Linden an der Adresse Fliederweg 29. Es handelt sich um einen als „sonstiges“ kategorisierten Ort. Die polizeiliche Spurensicherung hatte uneingeschränkten Zugang zum Tatort und den dazugehörigen digitalen Schnittstellen.
+
+Feststellungen zu den sichtbaren Folgen
+Die Ermittlungen ergaben, dass die Straftat durch eine Drohung per E-Mail mit der Sprengung von fünf Filialen während der Geschäftszeit erfolgte. Eine Person richtete auf Anweisung der Täter ein Online-Banking-Konto bei der Volksbank ein, welches mit mobiler TAN gesichert war. Es wurden täglich 10.000 Euro auf dieses Konto eingezahlt. Die Täter loggten sich über 60-mal in das Konto ein, hoben jedoch bis zum Zeitpunkt der Sicherung kein Geld ab. Als Tatmittel wurden E-Mails, USB-Surfsticks, Prepaid-SIM-Karten auf nicht existierende Personen sowie ein Laptop festgestellt.
+
+Gesicherte Spuren
+Im Rahmen der polizeilichen Spurensicherung wurden folgende Beweismittel sichergestellt:
+1. Asservat ASS-BO-2013-462088-02 (Videoaufnahme): Videoaufnahme an einer Tankstelle beim Kauf eines Guthaben-Vouchers am 16.03.2013.
+2. Asservat ASS-BO-2013-462088-03 (Videoaufnahme): Kamerabild des Sparkassenautomaten bei der Abhebung von 20 Euro am 26.07.2013 vor dem Guthabenkauf.
+
+Status der Auswertung
+Die gesicherten Spuren sind derzeit noch nicht ausgewertet. Es liegen keine Treffer in den polizeilichen Datenbanken vor. Eine Zuordnung der Spuren zu konkreten Personen ist nicht erfolgt. Es wurden bislang keine Tatverdächtigen identifiziert. Die weitere digitale Forensik und die Auswertung der Videomaterialien sind ausstehend.
+
+Unterschrift:
+KHKin Ayşe Schumacher

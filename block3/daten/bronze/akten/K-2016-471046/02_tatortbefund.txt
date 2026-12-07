@@ -1,0 +1,28 @@
+Polizeipräsidium Köln
+Kriminalpolizei / Spurensicherung
+
+Vorgangsnummer: K-2016-471046
+Datum: 01.01.2016 10:01
+Erstellt von: PK Sven Arnold
+
+Tatortbefundbericht
+
+Gegenstand:
+Sicherung und Dokumentation des Tatortes im Zusammenhang mit dem Diebstahl eines Mobiltelefons.
+
+Tatortbeschreibung:
+Der Tatort befindet sich in Köln, Schulstraße 11, im öffentlichen Bereich des Kölner Hauptbahnhofs. Es handelt sich um einen stark frequentierten Innenbereich mit offener Zugangssituation.
+
+Lage und Zugang:
+Der Tatort ist über die öffentlichen Zugänge des Hauptbahnhofs frei erreichbar. Es bestehen keine physischen Barrieren oder Beschränkungen des Zugangs.
+
+Feststellungen vor Ort:
+Gemäß der polizeilichen Ermittlungen kam es zwischen dem 31.12.2015, 23:15 Uhr, und dem 01.01.2016, 01:26 Uhr, zu einer Straftat. Der Täter riss der Geschädigten von hinten das Mobiltelefon aus der Hand, während sie den Kölner Dom fotografieren wollte, und rannte davon. In Höhe des Taxiplatzes brachte ihn ein Passant zu Fall. Die Sachbearbeitung ergab, dass keine Gewalt- oder Drohhandlungen gegenüber der Geschädigten ausgeübt wurden, die über den reinen Zugriff auf das Hab und Gut hinausgingen.
+
+Gesicherte Spuren:
+Im Rahmen der ersten polizeilichen Maßnahmen am Tatort wurden keine materiellen Spuren gesichert. Das Feld „gesicherte_spuren“ bleibt daher leer. Es liegen bislang keine Befundberichte zu biologischen oder physischen Rückständen vor.
+
+Bewertung:
+Die gesicherten Umstände sind dokumentiert, jedoch noch nicht ausgewertet. Es liegen derzeit keine Treffer in den polizeilichen Datenbanken vor. Es kann keine Zuordnung zu bestimmten Personen erfolgen. Es sind keine Tatverdächtigen ermittelt oder identifiziert. Die weiteren Ermittlungen zur Identifizierung des Täters und der Rückholung der gestohlenen Sache laufen.
+
+PK Sven Arnold

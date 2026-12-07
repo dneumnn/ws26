@@ -1,0 +1,52 @@
+# Stammdaten der Personen (fiktiv). Nur Personen mit mindestens einer Beteiligung.
+cubes:
+  - name: person
+    description: Personenbestand mit landesweit eindeutiger person_id (alle Angaben fiktiv).
+    sql: "SELECT * FROM read_parquet('s3://silver/delikterfassung/person.parquet')"
+
+    measures:
+      - name: anzahl
+        description: Anzahl Personen
+        type: count
+
+    dimensions:
+      - name: person_id
+        sql: person_id
+        type: string
+        primary_key: true
+        public: true
+      - name: anrede
+        sql: anrede
+        type: string
+      - name: vorname
+        sql: vorname
+        type: string
+      - name: nachname
+        sql: nachname
+        type: string
+      - name: name
+        description: Vor- und Nachname
+        sql: "{CUBE}.vorname || ' ' || {CUBE}.nachname"
+        type: string
+      - name: geschlecht
+        description: "Werte: m, w"
+        sql: geschlecht
+        type: string
+      - name: geburtsdatum
+        sql: geburtsdatum
+        type: time
+      - name: telefon
+        description: Mobilfunknummer
+        sql: telefon
+        type: string
+      - name: wohnort
+        description: Gemeinde
+        sql: wohnort
+        type: string
+      - name: adresse
+        sql: adresse
+        type: string
+      - name: beruf_oder_geschaeft
+        description: Nur bei Gewerbetreibenden erfasst
+        sql: beruf_oder_geschaeft
+        type: string

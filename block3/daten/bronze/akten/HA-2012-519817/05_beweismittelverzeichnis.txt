@@ -1,0 +1,11 @@
+Beweismittelverzeichnis – Vorgang HA-2012-519817 – Polizeipräsidium Hagen
+
+ASS-HA-2012-519817-01 | sichergestelltes_diebesgut | Tasche mit den Diamanten bei Übergabe an Scheinkäuferin; Zertifikat des Rohdiamanten bei Y2 im Mercedes
+ASS-HA-2012-519817-02 | schuh_werkzeugspur | Abformung der Hebelspuren am Schlafzimmerfenster; Abgleich mit Schraubendreher des B schließt diesen aus
+ASS-HA-2012-519817-03 | dna_spur | Zellspuren an Tresor, Handtasche, Schmuckschatulle, Brech- und Eisenstange; nicht zuordenbar bzw. Täter ausgeschlossen
+ASS-HA-2012-519817-04 | fingerspur | Daktyloskopische Untersuchung des Trennschleifers aus der Wohnung des M ohne brauchbare Spuren
+ASS-HA-2012-519817-05 | sonstiges | Abgleich des Trennschleifer-Metallstaubs vom Tatort mit beiden sichergestellten Trennschleifern; keine Individualisierung möglich
+ASS-HA-2012-519817-06 | durchsuchung | Durchsuchung der Wohnung des B: Rucksack, Einbruchsutensilien, Modeschmuck, 2 Navigationsgeräte, 2 Schraubendreher, Trennschleifer; kein Bezug zur Tat
+ASS-HA-2012-519817-07 | durchsuchung | Durchsuchung der Wohnung des Y4: SD-Karten, Handys, Chemiesatz, Kuhfuß, Notizbuch, 5.675 € Bargeld
+ASS-HA-2012-519817-08 | durchsuchung | Durchsuchung der Wohnung des E M im Verfahren 604 Js 129/13: weiterer Trennschleifer mit Trennscheibe
+ASS-HA-2012-519817-09 | telefon_funkzelle | Auswertung der Mobilfunkdaten des B für den Tattag des Einbruchs

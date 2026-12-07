@@ -1,0 +1,6 @@
+Beweismittelverzeichnis – Vorgang FS-2019-459791 – Polizeipräsidium Oberbayern Nord
+
+ASS-FS-2019-459791-01 | telefon_funkzelle | Auswertung des iPhone 6: Aufenthalt in M. zur Tatzeit (Tat V) und Einloggen in Telekom-WLAN-Hotspot in Tatortnähe um 04:57 Uhr (Tat VI)
+ASS-FS-2019-459791-02 | gps_ortung | SIM-Karten-/GPS-Standortdaten des Miet-Pkw Mercedes per richterlichem Beschluss: Anreise, Auskundschaften 20:26 Uhr, Tatort 00:24/00:40 Uhr, Fahrt zur mutmaßlichen Hehlerin 07:38 Uhr
+ASS-FS-2019-459791-03 | sonstiges | Buchungsbelege von Pension (Tat V) und Hotel (Check-out 05:37 Uhr, Tat VI) sowie Auskunft der Autovermietung
+ASS-FS-2019-459791-04 | durchsuchung | Festnahme bei Rückgabe des Miet-Pkw; Sicherstellung Fahrzeugschlüssel des Privat-Pkw mit Navi; Durchsuchung der Wohnung des (Stief-)Vaters mit Beschlagnahme von Mobiltelefonen und Flyer einer Dentalklinik

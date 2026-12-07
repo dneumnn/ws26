@@ -1,0 +1,5 @@
+Beweismittelverzeichnis – Vorgang BA-2020-466949 – Kriminalpolizeiinspektion Bamberg
+
+ASS-BA-2020-466949-01 | telefon_funkzelle | Die IMEI-Nummer des Mobiltelefons des Täter wurde bei einer Polizeikontrolle am 31.01.2020 festgestellt; laut Funkzellenauswertung war sie am 17.01.2020 um 17:36 Uhr in der Funkzelle des Tatorts aktiv
+ASS-BA-2020-466949-02 | dna_spur | DNA-Mischspur an einer Schranktür im Schlafzimmer mit Exakttreffer für den Täter
+ASS-BA-2020-466949-03 | video_foto | Lichtbilder der Tatorte mit Hebelspuren sowie vorsorglich angefertigte Fotos der Ohrringe

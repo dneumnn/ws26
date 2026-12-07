@@ -1,0 +1,9 @@
+boto3==1.44.14
+lancedb==0.41.0
+real_ladybug==0.15.3
+pyarrow==26.0.1
+duckdb==2.0.1
+openai==3.60.0
+pydantic==2.14.4
+rdflib==7.6.0
+pyshacl==0.40.2

@@ -1,0 +1,36 @@
+cubes:
+  - name: diebesgut
+    description: Entwendete oder erbeutete Sachen eines Vorgangs (Sachfahndung).
+    sql: "SELECT * FROM read_parquet('s3://silver/delikterfassung/diebesgut.parquet')"
+
+    measures:
+      - name: anzahl
+        description: Anzahl Gegenstände
+        type: count
+      - name: wert_summe
+        description: Summe des bezifferten Werts in Euro
+        type: sum
+        sql: wert_eur
+        format: currency
+
+    dimensions:
+      - name: schluessel
+        sql: "{CUBE}.vorgangsnummer || '|' || CAST({CUBE}.lfd_nr AS VARCHAR)"
+        type: string
+        primary_key: true
+      - name: vorgangsnummer
+        sql: vorgangsnummer
+        type: string
+      - name: beschreibung
+        sql: beschreibung
+        type: string
+      - name: kategorie
+        description: >
+          Werte: bargeld, dokumente_karten, elektronik, fahrzeug_teile, schmuck_uhren,
+          sonstiges, waren_lebensmittel, werkzeug_maschinen
+        sql: kategorie
+        type: string
+      - name: kennzeichnung
+        description: Individuelles Merkmal (Seriennummer, Gravur); leer = keines erfasst
+        sql: kennzeichnung
+        type: string

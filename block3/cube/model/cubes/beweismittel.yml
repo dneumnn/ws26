@@ -1,0 +1,30 @@
+cubes:
+  - name: beweismittel
+    description: >
+      Asservate und Spuren eines Vorgangs. Die Asservatennummer verweist auf das
+      Beweismittelverzeichnis in der Akte.
+    sql: "SELECT * FROM read_parquet('s3://silver/delikterfassung/beweismittel.parquet')"
+
+    measures:
+      - name: anzahl
+        description: Anzahl Beweismittel
+        type: count
+
+    dimensions:
+      - name: asservaten_nr
+        sql: asservaten_nr
+        type: string
+        primary_key: true
+        public: true
+      - name: vorgangsnummer
+        sql: vorgangsnummer
+        type: string
+      - name: art
+        description: >
+          Werte: dna_spur, durchsuchung, fingerspur, gps_ortung, observation, schuh_werkzeugspur,
+          sichergestelltes_diebesgut, sonstiges, telefon_funkzelle, video_foto
+        sql: art
+        type: string
+      - name: beschreibung
+        sql: beschreibung
+        type: string
