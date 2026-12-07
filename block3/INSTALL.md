@@ -184,6 +184,7 @@ Weitere Schritte (Vektorindex, Graph, Agenten) machen wir gemeinsam am Vorlesung
 | `FEHLER LLM: … model … not found` | `ollama pull qwen3.5:4b` |
 | `FEHLER Embeddings` | `ollama pull bge-m3` |
 | `FEHLER Cube` direkt nach dem Start | 30 Sekunden warten und `check` wiederholen |
+| Playground: „Model files not found“ | Cube wurde gestartet, bevor der Ordner `cube/` da war: `docker compose up -d --force-recreate cube` |
 | Container werden beendet, Rechner sehr langsam | zu wenig Speicher für Colima: `colima stop`, dann `colima start --cpu 4 --memory 6` |
 | `Keine CSV unter s3://bronze/…` bei `silber-tabellen` | zuerst `bronze-upload` ausführen |
 

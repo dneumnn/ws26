@@ -51,7 +51,7 @@ def main():
             ) TO '{ziel}' (FORMAT parquet)
             """
         )
-        n = con.sql(f"SELECT count(*) FROM read_parquet('{ziel}')").fetchone()[0]
+        n = con.sql(f"SELECT count(*) FROM read_parquet('{ziel}')").fetchall()[0][0]
         print(f"{t:<14} {n:>6} Zeilen → {ziel}")
 
 

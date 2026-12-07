@@ -24,3 +24,5 @@ Icon
 profile_default/
 ipython_config.py
 
+# Cube
+block3/cube/.cubestore/
