@@ -17,8 +17,8 @@ flowchart LR
   B -->|ingest-graph| K[(silver: LadybugDB)]
   R[(silver: RDF)] -->|rdf-load| O[Oxigraph]
   P --> C[Cube]
-  L & K --> RA[rag-agent :8080]
-  C --> CA[cube-agent :8081]
+  L & K --> RA[rag-agent :8003]
+  C --> CA[cube-agent :8002]
   LLM[Ollama / oMLX<br/>auf dem Rechner] --- RA & CA
 ```
 
@@ -28,7 +28,7 @@ flowchart LR
 | `daten/bronze/` | Rohdaten: 267 Akten (1.446 Dokumente), 7 CSV-Tabellen | alle |
 | `ingestor/` | Jobs der Datenplattform: Upload, Bronze → Silber, Verbindungstest | alle |
 | `cube/` | Semantic Layer: Cubes und Views über der Delikterfassung | alle |
-| `agents/` | Agenten, die die Plattform nutzen (RAG, Cube) | alle |
+| `agents/` | Agenten, die die Plattform nutzen (Cube, RAG) auf gemeinsamer ReAct-Basis (`react/`) | alle |
 | `notebooks/` | Notebooks zum Tag | alle |
 | `schema/` | JSON-Schema der Fall-Extraktion (Generator) | nur Dozent |
 | `fahrplan_block3.md` | Planung des Tages | nur Dozent |
@@ -39,7 +39,7 @@ flowchart LR
 
 - **Code ist immer Englisch** (Bezeichner, Kommentare, Docstrings, Log-Ausgaben, API-Felder, Prompts), auch wenn die Vorlesung deutsch ist. Prompts weisen das Modell an, auf Deutsch zu antworten.
 - **Daten und Fachbegriffe bleiben deutsch**, so wie sie aus den Quellsystemen kommen: Ordner (`akten/`, `delikterfassung/`), CSV-Spalten (`vorgangsnummer`, `tatzeit_von`), Wertelisten und die Cube-Namen, die diese Spalten abbilden.
-- Dokumentation (README, INSTALL, Zettel, Folien) ist deutsch.
+- Dokumentation (README, INSTALL, Zettel, Folien) ist deutsch. Schreibweise: **Context Engineering** und Prompt Engineering als englische Fachbegriffe (ohne Bindestrich), nie „Kontext-Engineering“; in Zusammensetzungen durchgekoppelt: „Context-Engineering-Formel“.
 
 ## Voraussetzungen
 
@@ -82,8 +82,9 @@ docker compose -f docker-compose.agents.yml up -d --build
 | RustFS | http://localhost:9001 (Konsole), :9000 (S3-API) | Objektspeicher, Buckets `bronze` und `silver` |
 | Oxigraph | http://localhost:7878 | SPARQL-Endpunkt mit Weboberfläche |
 | Cube | http://localhost:4000 (Playground), :15432 (SQL-API) | Semantic Layer über Parquet |
-| rag-agent | http://localhost:8080/docs | Fragen an die Akten (Vektor / Graph / hybrid) |
-| cube-agent | http://localhost:8081/docs | Kennzahlen-Fragen über Cube |
+| react-agent | http://localhost:8001/docs | Context-Engineering-Formel als ReAct-Agent, Basis aller Agenten |
+| cube-agent | http://localhost:8002/docs | Kennzahlen-Fragen über Cube |
+| rag-agent | http://localhost:8003/docs | Fragen an die Akten (Vektor / Graph / hybrid) |
 
 Zugangsdaten für die RustFS-Konsole stehen in `.env` (Standard `rustfsadmin` / `rustfsadmin`, nur lokal verwenden).
 
@@ -132,3 +133,13 @@ rekonstruiert. Alle Personen, Orte, Kennzeichen und Nummern sind fiktiv. Details
 Die Skripte sind einzeln geprüft (Cypher gegen LadybugDB, LanceDB-Operationen, Werkzeugschleife
 mit Attrappen). Der Gesamtstack in Docker, das Cube-Modell und die LLM-Aufrufe sind noch nicht
 im Zusammenspiel getestet.
+
+## Python environment mit conda
+
+```bash
+conda create --name ws26-block3 python=3.12
+conda activate ws26-block3
+python -m pip install -r agents/react/requirements.txt
+python -m pip install -r agents/cube/requirements.txt
+python -m pip install -r agents/rag/requirements.txt
+```

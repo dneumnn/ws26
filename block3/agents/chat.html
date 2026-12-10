@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini-Palantir · Chat</title>
+<!--
+  Web chat client for the Mini-Palantir agents (react :8001, cube :8002, rag :8003).
+  Single file, no build step, no external resources: open it directly in the browser.
+  The agents must allow CORS (CORS_ORIGINS, default "*").
+  Other host: chat.html?host=192.168.1.20
+  Chats are stored in the browser's localStorage.
+-->
+<style>
+  :root {
+    --bg: #ffffff; --bg-side: #f9f9f9; --bg-hover: #ececec; --bg-input: #f4f4f4; --bg-user: #f0f0f0;
+    --bg-code: #f6f8fa; --fg: #0d0d0d; --fg-muted: #6b6b6b; --border: #e3e3e3; --accent: #10a37f;
+    --error: #d93025; --shadow: 0 4px 24px rgba(0,0,0,.12);
+    --c-instr: #6366f1; --c-tools: #a855f7; --c-mem: #f59e0b; --c-query: #10b981; --c-state: #3b82f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #212121; --bg-side: #171717; --bg-hover: #2f2f2f; --bg-input: #2f2f2f; --bg-user: #303030;
+      --bg-code: #0d0d0d; --fg: #ececec; --fg-muted: #9b9b9b; --border: #3a3a3a; --accent: #19c37d;
+      --error: #f28b82; --shadow: 0 4px 24px rgba(0,0,0,.5);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--fg); display: flex; overflow: hidden;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+
+  /* ---------- sidebar ---------- */
+  #sidebar {
+    width: 260px; flex-shrink: 0; background: var(--bg-side); display: flex; flex-direction: column;
+    padding: 8px; transition: margin-left .2s;
+  }
+  body.side-closed #sidebar { margin-left: -260px; }
+  .side-top { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 8px; }
+  .icon-btn { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; color: var(--fg-muted); }
+  .icon-btn:hover { background: var(--bg-hover); color: var(--fg); }
+  .icon-btn svg { width: 20px; height: 20px; }
+  #new-chat {
+    display: flex; gap: 10px; align-items: center; width: 100%; padding: 8px 10px; border-radius: 8px;
+    font-weight: 500;
+  }
+  #new-chat:hover { background: var(--bg-hover); }
+  .side-label { font-size: 12px; color: var(--fg-muted); padding: 16px 10px 4px; font-weight: 600; }
+  #chat-list { flex: 1; overflow-y: auto; }
+  .chat-item {
+    display: flex; align-items: center; border-radius: 8px; padding: 7px 10px; cursor: pointer; gap: 8px;
+    font-size: 14px;
+  }
+  .chat-item:hover, .chat-item.active { background: var(--bg-hover); }
+  .chat-item .title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-item .tag { font-size: 11px; color: var(--fg-muted); }
+  .chat-item .del { visibility: hidden; color: var(--fg-muted); padding: 0 2px; }
+  .chat-item:hover .del { visibility: visible; }
+  .chat-item .del:hover { color: var(--error); }
+  .side-foot { font-size: 12px; color: var(--fg-muted); padding: 8px 10px; border-top: 1px solid var(--border); }
+
+  /* ---------- main ---------- */
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
+  header { height: 56px; display: flex; align-items: center; gap: 4px; padding: 0 12px; flex-shrink: 0; }
+  #open-side { display: none; }
+  body.side-closed #open-side { display: grid; }
+  #agent-btn {
+    display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px;
+    font-size: 17px; font-weight: 600;
+  }
+  #agent-btn:hover { background: var(--bg-hover); }
+  #agent-btn .chev { color: var(--fg-muted); font-size: 13px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #9e9e9e; flex-shrink: 0; }
+  .dot.ok { background: #22c55e; } .dot.warn { background: #eab308; } .dot.off { background: #9e9e9e; }
+  #agent-menu {
+    position: absolute; top: 52px; left: 12px; z-index: 10; width: 340px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; display: none;
+  }
+  body.side-closed #agent-menu { left: 56px; }
+  #agent-menu.open { display: block; }
+  .agent-opt { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px; }
+  .agent-opt:hover { background: var(--bg-hover); }
+  .agent-opt .dot { margin-top: 7px; }
+  .agent-opt .name { font-weight: 600; }
+  .agent-opt .desc, .agent-opt .status { font-size: 13px; color: var(--fg-muted); line-height: 1.4; }
+  .agent-opt .check { margin-left: auto; color: var(--fg); visibility: hidden; }
+  .agent-opt.selected .check { visibility: visible; }
+
+  #scroller { flex: 1; overflow-y: auto; }
+  #messages { max-width: 780px; margin: 0 auto; padding: 16px 24px 32px; }
+  .msg { margin: 24px 0; }
+  .msg.user { display: flex; justify-content: flex-end; }
+  .msg.user .bubble {
+    background: var(--bg-user); border-radius: 18px; padding: 10px 16px; max-width: 75%;
+    white-space: pre-wrap; word-wrap: break-word;
+  }
+  .msg.assistant .content { word-wrap: break-word; }
+  .msg.error .content { color: var(--error); }
+  .content > :first-child { margin-top: 0; } .content > :last-child { margin-bottom: 0; }
+  .content p { margin: 0 0 12px; }
+  .content h1, .content h2, .content h3, .content h4 { margin: 20px 0 8px; line-height: 1.3; }
+  .content h1 { font-size: 22px; } .content h2 { font-size: 19px; } .content h3, .content h4 { font-size: 16px; }
+  .content ul, .content ol { margin: 0 0 12px; padding-left: 24px; }
+  .content li { margin: 3px 0; }
+  .content code { background: var(--bg-code); padding: 1px 5px; border-radius: 5px; }
+  .content pre { background: var(--bg-code); padding: 12px 14px; border-radius: 10px; overflow-x: auto; margin: 0 0 12px; }
+  .content pre code { background: none; padding: 0; }
+  .content blockquote { border-left: 3px solid var(--border); margin: 0 0 12px; padding-left: 12px; color: var(--fg-muted); }
+  .content hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
+  .content a { color: var(--accent); }
+  .table-wrap { overflow-x: auto; margin: 0 0 12px; }
+  .content table { border-collapse: collapse; font-size: 14px; }
+  .content th, .content td { border: 1px solid var(--border); padding: 6px 10px; }
+  .content th { background: var(--bg-code); font-weight: 600; }
+
+  .meta-row { display: flex; align-items: center; gap: 4px; margin-top: 8px; color: var(--fg-muted); font-size: 12px; }
+  .meta-row .icon-btn { width: 28px; height: 28px; }
+  .meta-row .icon-btn svg { width: 16px; height: 16px; }
+
+  details.trace { margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }
+  details.trace > summary { cursor: pointer; padding: 8px 12px; color: var(--fg-muted); list-style: none; user-select: none; }
+  details.trace > summary::before { content: "▸ "; } details.trace[open] > summary::before { content: "▾ "; }
+  details.trace > summary:hover { color: var(--fg); }
+  .step { border-top: 1px solid var(--border); padding: 10px 12px; }
+  .step-head { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }
+  .step-head .n { color: var(--fg-muted); font-weight: 400; margin-right: 6px; }
+  .step .label { color: var(--fg-muted); font-size: 12px; margin: 8px 0 2px; }
+  .step .thought { font-style: italic; color: var(--fg-muted); white-space: pre-wrap; }
+  .step pre { background: var(--bg-code); padding: 8px 10px; border-radius: 8px; margin: 0; white-space: pre-wrap;
+              word-break: break-word; max-height: 220px; overflow-y: auto; }
+
+  .sources { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+  .sources .lbl { color: var(--fg-muted); }
+  .chip { background: var(--bg-input); border: 1px solid var(--border); border-radius: 999px; padding: 1px 9px;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+
+  .ctx { margin-top: 12px; font-size: 12px; color: var(--fg-muted); }
+  .ctx-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bg-input); margin: 4px 0 6px; }
+  .ctx-bar span { display: block; height: 100%; }
+  .ctx-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .ctx-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
+  .typing { display: flex; align-items: center; gap: 10px; color: var(--fg-muted); font-size: 14px; }
+  .typing .dots span { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--fg-muted);
+                       margin-right: 3px; animation: blink 1.2s infinite both; }
+  .typing .dots span:nth-child(2) { animation-delay: .2s; } .typing .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+
+  #empty { max-width: 780px; margin: 0 auto; padding: 0 24px; text-align: center; display: none; }
+  #empty h1 { font-size: 28px; font-weight: 600; margin: 18vh 0 8px; }
+  #empty p { color: var(--fg-muted); margin: 0 0 28px; }
+  .examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; text-align: left; }
+  .example { border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; font-size: 14px; }
+  .example:hover { background: var(--bg-hover); }
+
+  #composer-wrap { padding: 0 24px 16px; flex-shrink: 0; }
+  #composer {
+    max-width: 780px; margin: 0 auto; background: var(--bg-input); border-radius: 26px; display: flex;
+    align-items: flex-end; padding: 8px 8px 8px 20px; border: 1px solid var(--border);
+  }
+  #input {
+    flex: 1; border: 0; outline: 0; background: none; color: var(--fg); font: inherit; resize: none;
+    max-height: 200px; padding: 7px 0; line-height: 1.5;
+  }
+  #send {
+    width: 36px; height: 36px; border-radius: 50%; background: var(--fg); color: var(--bg); display: grid;
+    place-items: center; flex-shrink: 0;
+  }
+  #send:disabled { opacity: .3; cursor: default; }
+  #send svg { width: 18px; height: 18px; }
+  .hint { text-align: center; font-size: 12px; color: var(--fg-muted); padding-top: 8px; }
+
+  @media (max-width: 760px) {
+    #sidebar { position: absolute; z-index: 20; height: 100%; box-shadow: var(--shadow); }
+    #messages, #composer-wrap { padding-left: 12px; padding-right: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<aside id="sidebar">
+  <div class="side-top">
+    <button class="icon-btn" id="close-side" title="Seitenleiste schließen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+    </button>
+    <span style="font-weight:600;font-size:14px">Mini-Palantir</span>
+  </div>
+  <button id="new-chat">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    Neuer Chat
+  </button>
+  <div class="side-label">Chats</div>
+  <div id="chat-list"></div>
+  <div class="side-foot" id="side-foot"></div>
+</aside>
+
+<main id="main">
+  <header>
+    <button class="icon-btn" id="open-side" title="Seitenleiste öffnen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+    </button>
+    <button id="agent-btn"><span class="dot" id="agent-dot"></span><span id="agent-name"></span><span class="chev">▾</span></button>
+  </header>
+  <div id="agent-menu"></div>
+
+  <div id="scroller">
+    <div id="empty">
+      <h1 id="empty-title"></h1>
+      <p id="empty-desc"></p>
+      <div class="examples" id="examples"></div>
+    </div>
+    <div id="messages"></div>
+  </div>
+
+  <div id="composer-wrap">
+    <div id="composer">
+      <textarea id="input" rows="1" placeholder="Frage stellen …"></textarea>
+      <button id="send" title="Senden" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+      </button>
+    </div>
+    <div class="hint">Enter sendet · Shift+Enter neue Zeile · Antworten lokaler Modelle können falsch sein.</div>
+  </div>
+</main>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------- configuration
+const HOST = new URLSearchParams(location.search).get("host") || "localhost";
+const AGENTS = {
+  react: { port: 8001, label: "ReAct-Agent", desc: "Datum, Tagesabstände, Rechnen – die Formel im Code",
+           examples: ["Wie viele Tage sind es noch bis zum 23.01.2027?", "Was sind 17 % von 2.340 €?",
+                      "Welcher Wochentag ist heute?", "Wie viele Tage liegen zwischen dem 07.11.2026 und heute?"] },
+  cube:  { port: 8002, label: "Cube-Agent", desc: "Kennzahlen über den Semantic Layer (Cube-Views)",
+           examples: ["Wie viele Vorgänge gibt es insgesamt?", "Wie viele Vorgänge gibt es pro Delikt?",
+                      "Welche Kennzeichen kommen in mehr als einem Vorgang vor?", "Wie viele Taten sind unaufgeklärt?"] },
+  rag:   { port: 8003, label: "RAG-Agent", desc: "Suche in den Akten (Vektorsuche und Graph)",
+           examples: ["Welche Akten erwähnen einen Bolzenschneider?", "Was ist über die Fahrzeuge in den Akten bekannt?",
+                      "Gibt es Hinweise, dass ungeklärte Taten zusammenhängen?", "Fasse die Akte mit den meisten Zeugen zusammen."] },
+};
+const CTX_PARTS = [  // context_chars keys → formula components
+  ["instr", "c_instr", "Instruktion"], ["tools", "c_tools", "Werkzeuge"], ["mem", "c_mem", "Verlauf"],
+  ["query", "c_query", "Frage"], ["state", "c_state", "Zustand"],
+];
+const REQUEST_TIMEOUT_MS = 600000;   // local LLMs with several tool calls can take minutes
+const HEALTH_INTERVAL_MS = 15000;
+const STORE_KEY = "mini-palantir.chats";
+const AGENT_KEY = "mini-palantir.agent";
+
+// ---------------------------------------------------------------- state
+let chats = loadChats();                   // [{id, title, agent, messages, updated}]
+let currentId = null;                      // null = new, not yet saved chat
+let draftAgent = localStorage.getItem(AGENT_KEY) || "react";
+const health = {};                         // agent → {cls, text, model}
+const pending = {};                        // chatId → {started, controller}
+
+const $ = (id) => document.getElementById(id);
+const els = { list: $("chat-list"), messages: $("messages"), empty: $("empty"), input: $("input"), send: $("send"),
+              scroller: $("scroller"), menu: $("agent-menu") };
+
+function loadChats() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; }
+}
+function saveChats() { localStorage.setItem(STORE_KEY, JSON.stringify(chats)); }
+function currentChat() { return chats.find((c) => c.id === currentId) || null; }
+function currentAgent() { return currentChat()?.agent || draftAgent; }
+function agentUrl(agent, path) { return `http://${HOST}:${AGENTS[agent].port}${path}`; }
+
+// ---------------------------------------------------------------- helpers
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function fmt(n) { return Number(n).toLocaleString("de-DE"); }
+function el(tag, cls, html) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html !== undefined) e.innerHTML = html;
+  return e;
+}
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+// ---------------------------------------------------------------- markdown (small, offline, escapes first)
+function inlineMd(text) {
+  const codes = [];
+  let s = esc(text).replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+       .replace(/\*\*(?=\S)([\s\S]+?)\*\*/g, "<strong>$1</strong>")
+       .replace(/__(?=\S)([\s\S]+?)__/g, "<strong>$1</strong>")
+       .replace(/(^|[^\w*])\*(?=\S)([^*\n]+?)\*(?!\w)/g, "$1<em>$2</em>")
+       .replace(/(^|[^\w])_(?=\S)([^_\n]+?)_(?!\w)/g, "$1<em>$2</em>");
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`);
+}
+
+const RE = {
+  fence: /^\s*```/, heading: /^(#{1,6})\s+(.*)$/, hr: /^\s*([-*_])(\s*\1){2,}\s*$/, quote: /^\s*>\s?/,
+  ul: /^\s*[-*+]\s+/, ol: /^\s*\d+[.)]\s+/, sep: /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/,
+};
+function splitRow(line) {
+  let s = line.trim();
+  if (s.startsWith("|")) s = s.slice(1);
+  if (s.endsWith("|") && !s.endsWith("\\|")) s = s.slice(0, -1);
+  return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+}
+function isBlockStart(lines, i) {
+  const l = lines[i];
+  return RE.fence.test(l) || RE.heading.test(l) || RE.hr.test(l) || RE.quote.test(l) || RE.ul.test(l) ||
+         RE.ol.test(l) || (l.includes("|") && i + 1 < lines.length && RE.sep.test(lines[i + 1]) && lines[i + 1].includes("-"));
+}
+
+function renderMarkdown(src) {
+  const lines = String(src || "").replace(/\r\n?/g, "\n").split("\n");
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    let m;
+    if (!line.trim()) { i++; continue; }
+    if (RE.fence.test(line)) {                                   // ```code```
+      const buf = []; i++;
+      while (i < lines.length && !RE.fence.test(lines[i])) buf.push(lines[i++]);
+      i++;
+      out.push(`<pre><code>${esc(buf.join("\n"))}</code></pre>`);
+    } else if ((m = line.match(RE.heading))) {                   // # heading
+      const lvl = Math.min(m[1].length, 4);
+      out.push(`<h${lvl}>${inlineMd(m[2])}</h${lvl}>`); i++;
+    } else if (RE.hr.test(line)) {                               // ---
+      out.push("<hr>"); i++;
+    } else if (line.includes("|") && i + 1 < lines.length && RE.sep.test(lines[i + 1]) && lines[i + 1].includes("-")) {
+      const head = splitRow(line);                               // | table |
+      const align = splitRow(lines[i + 1]).map((c) => c.endsWith(":") ? (c.startsWith(":") ? "center" : "right") : "left");
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) rows.push(splitRow(lines[i++]));
+      const cell = (tag, c, k) => `<${tag} style="text-align:${align[k] || "left"}">${inlineMd(c)}</${tag}>`;
+      out.push('<div class="table-wrap"><table><thead><tr>' + head.map((c, k) => cell("th", c, k)).join("") +
+               "</tr></thead><tbody>" + rows.map((r) => "<tr>" + head.map((_, k) => cell("td", r[k] ?? "", k)).join("") + "</tr>").join("") +
+               "</tbody></table></div>");
+    } else if (RE.quote.test(line)) {                            // > quote
+      const buf = [];
+      while (i < lines.length && RE.quote.test(lines[i])) buf.push(lines[i++].replace(RE.quote, ""));
+      out.push(`<blockquote>${renderMarkdown(buf.join("\n"))}</blockquote>`);
+    } else if (RE.ul.test(line) || RE.ol.test(line)) {           // - list / 1. list (one level)
+      const ordered = RE.ol.test(line), re = ordered ? RE.ol : RE.ul, items = [];
+      const start = ordered ? parseInt(line, 10) : 1;
+      while (i < lines.length && re.test(lines[i])) {
+        let item = lines[i++].replace(re, "");
+        while (i < lines.length && lines[i].trim() && /^\s+/.test(lines[i]) && !RE.ul.test(lines[i]) && !RE.ol.test(lines[i]))
+          item += "\n" + lines[i++].trim();
+        while (i < lines.length && /^\s{2,}/.test(lines[i]) && (RE.ul.test(lines[i]) || RE.ol.test(lines[i])))
+          item += "\n• " + lines[i++].replace(RE.ul, "").replace(RE.ol, "");   // flatten nested items
+        items.push(item);
+        if (i < lines.length && !lines[i].trim() && i + 1 < lines.length && re.test(lines[i + 1])) i++;  // loose list
+      }
+      const tag = ordered ? "ol" : "ul";
+      out.push(`<${tag}${ordered && start !== 1 ? ` start="${start}"` : ""}>` +
+               items.map((t) => `<li>${inlineMd(t).replace(/\n/g, "<br>")}</li>`).join("") + `</${tag}>`);
+    } else {                                                     // paragraph
+      const buf = [line]; i++;
+      while (i < lines.length && lines[i].trim() && !isBlockStart(lines, i)) buf.push(lines[i++]);
+      out.push(`<p>${buf.map(inlineMd).join("<br>")}</p>`);
+    }
+  }
+  return out.join("\n");
+}
+
+// ---------------------------------------------------------------- agent health and menu
+async function checkHealth(agent) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 3000);
+  try {
+    const r = await fetch(agentUrl(agent, "/health"), { signal: ctrl.signal });
+    const h = await r.json();
+    const ok = h.status === "ok";
+    health[agent] = { cls: ok ? "ok" : "warn", text: ok ? "bereit" : String(h.status), model: h.model,
+                      tools: h.tools || [] };
+  } catch {
+    health[agent] = { cls: "off", text: "nicht erreichbar", model: null, tools: [] };
+  } finally { clearTimeout(timer); }
+}
+async function refreshHealth() {
+  await Promise.all(Object.keys(AGENTS).map(checkHealth));
+  renderHeader();
+  if (els.menu.classList.contains("open")) renderMenu();
+}
+
+function renderHeader() {
+  const agent = currentAgent(), h = health[agent];
+  $("agent-name").textContent = AGENTS[agent].label;
+  $("agent-dot").className = "dot " + (h ? h.cls : "");
+  $("agent-btn").title = h ? `${h.text}${h.model ? " · " + h.model : ""}` : "Status wird geprüft …";
+  $("side-foot").textContent = `Host: ${HOST}`;
+}
+
+function renderMenu() {
+  const active = currentAgent();
+  els.menu.innerHTML = "";
+  for (const [key, a] of Object.entries(AGENTS)) {
+    const h = health[key];
+    const status = h ? h.text + (h.model ? ` · ${h.model}` : "") : "Status wird geprüft …";
+    const opt = el("button", "agent-opt" + (key === active ? " selected" : ""),
+      `<span class="dot ${h ? h.cls : ""}"></span>
+       <span><div class="name">${esc(a.label)} <span class="desc">:${a.port}</span></div>
+       <div class="desc">${esc(a.desc)}</div><div class="status">${esc(status)}</div></span>
+       <span class="check">✓</span>`);
+    opt.onclick = () => { closeMenu(); selectAgent(key); };
+    els.menu.appendChild(opt);
+  }
+}
+function closeMenu() { els.menu.classList.remove("open"); }
+$("agent-btn").onclick = (e) => {
+  e.stopPropagation();
+  if (els.menu.classList.toggle("open")) { renderMenu(); refreshHealth(); }
+};
+document.addEventListener("click", (e) => { if (!els.menu.contains(e.target)) closeMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+
+function selectAgent(agent) {
+  draftAgent = agent;
+  localStorage.setItem(AGENT_KEY, agent);
+  const chat = currentChat();
+  if (!chat || chat.agent !== agent) currentId = null;   // switching the agent starts a new chat
+  render();
+}
+
+// ---------------------------------------------------------------- sidebar
+function renderSidebar() {
+  els.list.innerHTML = "";
+  for (const c of [...chats].sort((a, b) => b.updated - a.updated)) {
+    const item = el("div", "chat-item" + (c.id === currentId ? " active" : ""));
+    item.innerHTML = `<span class="title">${esc(c.title)}</span><span class="tag">${esc(c.agent)}</span>
+                      <button class="del" title="Chat löschen">✕</button>`;
+    item.onclick = () => { currentId = c.id; draftAgent = c.agent; render(); };
+    item.querySelector(".del").onclick = (e) => {
+      e.stopPropagation();
+      if (!confirm(`Chat „${c.title}“ löschen?`)) return;
+      pending[c.id]?.controller.abort();
+      chats = chats.filter((x) => x.id !== c.id);
+      if (currentId === c.id) currentId = null;
+      saveChats(); render();
+    };
+    els.list.appendChild(item);
+  }
+}
+$("new-chat").onclick = () => { currentId = null; render(); els.input.focus(); };
+$("close-side").onclick = () => document.body.classList.add("side-closed");
+$("open-side").onclick = () => document.body.classList.remove("side-closed");
+if (window.innerWidth < 760) document.body.classList.add("side-closed");
+
+// ---------------------------------------------------------------- messages
+const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+
+function renderTrace(steps) {
+  const d = el("details", "trace");
+  d.appendChild(el("summary", null, `Werkzeugaufrufe (${steps.length})`));
+  steps.forEach((s, k) => {
+    const st = el("div", "step");
+    st.innerHTML = `<div class="step-head"><span class="n">${k + 1}</span>${esc(s.tool || "?")}</div>`;
+    if (s.thought) st.innerHTML += `<div class="label">Thought</div><div class="thought">${esc(s.thought)}</div>`;
+    st.innerHTML += `<div class="label">Argumente</div><pre>${esc(JSON.stringify(s.arguments ?? {}, null, 2))}</pre>`;
+    for (const [key, val] of Object.entries(s)) {          // agent-specific extras, e.g. cube_query, sql
+      if (["tool", "arguments", "thought", "observation"].includes(key)) continue;
+      const label = key === "sql" ? "SQL (von Cube erzeugt)" : key === "cube_query" ? "Cube-Abfrage" : key;
+      const text = typeof val === "string" ? val : JSON.stringify(val, null, 2);
+      st.innerHTML += `<div class="label">${esc(label)}</div><pre>${esc(text)}</pre>`;
+    }
+    st.innerHTML += `<div class="label">Ergebnis (Observation)</div><pre>${esc(s.observation ?? "")}</pre>`;
+    d.appendChild(st);
+  });
+  return d;
+}
+
+function renderContext(sizes) {
+  const total = CTX_PARTS.reduce((sum, [k]) => sum + (sizes[k] || 0), 0);
+  if (!total) return null;
+  const box = el("div", "ctx");
+  box.title = "Größe jedes Bausteins der Context-Engineering-Formel im letzten LLM-Aufruf (Zeichen)";
+  box.innerHTML = `Kontext im letzten LLM-Aufruf: ${fmt(total)} Zeichen` +
+    `<div class="ctx-bar">${CTX_PARTS.map(([k]) => sizes[k] ? `<span style="width:${(100 * sizes[k] / total).toFixed(2)}%;background:var(--c-${k})" title="${k}: ${fmt(sizes[k])}"></span>` : "").join("")}</div>` +
+    `<div class="ctx-legend">${CTX_PARTS.map(([k, sym, name]) =>
+      `<span><i style="background:var(--c-${k})"></i>${sym} ${name} ${fmt(sizes[k] || 0)}</span>`).join("")}</div>`;
+  return box;
+}
+
+function renderMessage(m) {
+  if (m.role === "user") {
+    const w = el("div", "msg user");
+    w.appendChild(el("div", "bubble")).textContent = m.content;
+    return w;
+  }
+  const w = el("div", "msg " + m.role);
+  const content = el("div", "content", m.role === "error" ? esc(m.content) : renderMarkdown(m.content));
+  w.appendChild(content);
+  const meta = m.meta;
+  if (meta) {
+    if (meta.steps?.length) w.appendChild(renderTrace(meta.steps));
+    if (meta.sources?.length) {
+      const s = el("div", "sources", '<span class="lbl">Quellen:</span>');
+      meta.sources.forEach((src) => s.appendChild(el("span", "chip")).textContent = src);
+      w.appendChild(s);
+    }
+    const ctx = renderContext(meta.context_chars || {});
+    if (ctx) w.appendChild(ctx);
+  }
+  if (m.role === "assistant") {
+    const row = el("div", "meta-row");
+    const copy = el("button", "icon-btn", ICON_COPY);
+    copy.title = "Antwort kopieren";
+    copy.onclick = () => navigator.clipboard?.writeText(m.content).then(() => { copy.title = "Kopiert"; });
+    row.appendChild(copy);
+    if (meta) row.appendChild(el("span", null,
+      `${meta.steps?.length || 0} Werkzeugaufruf${meta.steps?.length === 1 ? "" : "e"} · ${String(meta.duration_s ?? "?").replace(".", ",")} s` +
+      (meta.model ? ` · ${esc(meta.model)}` : "")));
+    w.appendChild(row);
+  }
+  return w;
+}
+
+function renderMessages() {
+  const chat = currentChat();
+  els.messages.innerHTML = "";
+  if (!chat) {
+    const a = AGENTS[draftAgent];
+    els.empty.style.display = "block";
+    $("empty-title").textContent = a.label;
+    $("empty-desc").textContent = a.desc;
+    const ex = $("examples");
+    ex.innerHTML = "";
+    a.examples.forEach((q) => {
+      const b = el("button", "example");
+      b.textContent = q;
+      b.onclick = () => send(q);
+      ex.appendChild(b);
+    });
+    return;
+  }
+  els.empty.style.display = "none";
+  chat.messages.forEach((m) => els.messages.appendChild(renderMessage(m)));
+  const p = pending[chat.id];
+  if (p) {
+    const t = el("div", "msg assistant");
+    t.innerHTML = `<div class="typing"><span class="dots"><span></span><span></span><span></span></span>
+                   <span>${esc(AGENTS[chat.agent].label)} arbeitet … <span class="elapsed">0</span> s</span></div>`;
+    els.messages.appendChild(t);
+    updateElapsed();
+  }
+  els.scroller.scrollTop = els.scroller.scrollHeight;
+}
+
+function updateElapsed() {
+  const p = pending[currentId];
+  const span = els.messages.querySelector(".elapsed");
+  if (p && span) span.textContent = Math.round((Date.now() - p.started) / 1000);
+}
+setInterval(updateElapsed, 1000);
+
+function render() {
+  renderHeader();
+  renderSidebar();
+  renderMessages();
+  updateSendState();
+}
+
+// ---------------------------------------------------------------- sending
+function updateSendState() {
+  els.send.disabled = !els.input.value.trim() || !!pending[currentId];
+}
+els.input.addEventListener("input", () => {
+  els.input.style.height = "auto";
+  els.input.style.height = Math.min(els.input.scrollHeight, 200) + "px";
+  updateSendState();
+});
+els.input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(els.input.value); }
+});
+els.send.onclick = () => send(els.input.value);
+
+async function send(text) {
+  const question = text.trim();
+  if (!question || pending[currentId]) return;
+  let chat = currentChat();
+  if (!chat) {
+    chat = { id: newId(), title: question.length > 48 ? question.slice(0, 47) + "…" : question,
+             agent: draftAgent, messages: [], updated: Date.now() };
+    chats.push(chat);
+    currentId = chat.id;
+  }
+  // history = previous user/assistant turns (c_mem); errors are not sent
+  const history = chat.messages.filter((m) => m.role === "user" || m.role === "assistant")
+                               .map((m) => ({ role: m.role, content: m.content }));
+  chat.messages.push({ role: "user", content: question });
+  chat.updated = Date.now();
+  saveChats();
+  els.input.value = ""; els.input.style.height = "auto";
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  pending[chat.id] = { started: Date.now(), controller };
+  render();
+
+  try {
+    const r = await fetch(agentUrl(chat.agent, "/ask"), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, history }), signal: controller.signal,
+    });
+    if (!r.ok) {
+      let detail = r.statusText;
+      try { const j = await r.json(); detail = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch {}
+      throw new Error(`HTTP ${r.status}: ${detail}`);
+    }
+    const res = await r.json();
+    chat.messages.push({ role: "assistant", content: res.answer || "(leere Antwort)",
+      meta: { steps: res.steps || [], sources: res.sources || [], context_chars: res.context_chars || {},
+              duration_s: res.duration_s, model: health[chat.agent]?.model || null } });
+  } catch (e) {
+    const msg = e.name === "AbortError" ? "Abgebrochen (Zeitlimit von 10 Minuten überschritten)."
+      : e instanceof TypeError ? `${AGENTS[chat.agent].label} unter ${agentUrl(chat.agent, "")} nicht erreichbar. ` +
+        "Läuft der Container? (docker compose -f docker-compose.agents.yml ps)"
+      : e.message;
+    chat.messages.push({ role: "error", content: msg });
+  } finally {
+    clearTimeout(timer);
+    delete pending[chat.id];
+    chat.updated = Date.now();
+    if (chats.includes(chat)) saveChats();
+    render();
+    if (currentId === chat.id) els.input.focus();
+  }
+}
+
+// ---------------------------------------------------------------- start
+if (!AGENTS[draftAgent]) draftAgent = "react";
+render();
+refreshHealth();
+setInterval(refreshHealth, HEALTH_INTERVAL_MS);
+els.input.focus();
+</script>
+</body>
+</html>
