@@ -12,8 +12,8 @@ semantische Beschreibung (Vektorsuche → Graph → Ontologie → Semantic Layer
 flowchart LR
   G[generator/<br/>nur Dozent] --> H[daten/bronze/<br/>Akten + CSV]
   H -->|bronze-upload| B[(s3://bronze)]
-  B -->|silber-tabellen| P[(silver: Parquet)]
-  B -->|ingest-vektor| L[(silver: LanceDB)]
+  B -->|silver-tables| P[(silver: Parquet)]
+  B -->|ingest-vector| L[(silver: LanceDB)]
   B -->|ingest-graph| K[(silver: LadybugDB)]
   R[(silver: RDF)] -->|rdf-load| O[Oxigraph]
   P --> C[Cube]
@@ -35,9 +35,17 @@ flowchart LR
 
 `daten/arbeit/`, `daten/gold_standard/`, `daten/bronze/urteile/` und `.env` gehören nicht in das Repository für Studierende.
 
+## Konventionen
+
+- **Code ist immer Englisch** (Bezeichner, Kommentare, Docstrings, Log-Ausgaben, API-Felder, Prompts), auch wenn die Vorlesung deutsch ist. Prompts weisen das Modell an, auf Deutsch zu antworten.
+- **Daten und Fachbegriffe bleiben deutsch**, so wie sie aus den Quellsystemen kommen: Ordner (`akten/`, `delikterfassung/`), CSV-Spalten (`vorgangsnummer`, `tatzeit_von`), Wertelisten und die Cube-Namen, die diese Spalten abbilden.
+- Dokumentation (README, INSTALL, Zettel, Folien) ist deutsch.
+
 ## Voraussetzungen
 
-- Docker Desktop (oder Docker Engine mit Compose v2)
+Schritt für Schritt für Studierende: **[INSTALL.md](INSTALL.md)**.
+
+- Docker mit Compose v2: macOS Colima (oder Docker Desktop), Windows Docker Desktop mit WSL 2, Linux Docker Engine
 - Ollama **oder** oMLX nativ auf dem Rechner (Container haben unter macOS keinen GPU-Zugriff)
 - Modelle, für Ollama z. B.:
   ```
@@ -59,9 +67,9 @@ docker compose run --rm check
 
 # 3. Daten laden und nach Silber bringen
 docker compose run --rm bronze-upload
-docker compose run --rm silber-tabellen
-docker compose run --rm ingest-vektor
-docker compose run --rm ingest-graph --vorgaenge 5      # Teilmenge; Vollauf dauert Stunden
+docker compose run --rm silver-tables
+docker compose run --rm ingest-vector
+docker compose run --rm ingest-graph --cases 5      # Teilmenge; Vollauf dauert Stunden
 
 # 4. Agenten starten
 docker compose -f docker-compose.agents.yml up -d --build
@@ -97,8 +105,8 @@ s3://bronze/
   akten/<Vorgangsnummer>/*.txt          Ermittlungsakten (Freitext)
   delikterfassung/*.csv                 Export Vorgangsbearbeitung
 s3://silver/
-  delikterfassung/*.parquet             typisierte Tabellen (silber-tabellen)
-  lancedb/chunks, lancedb/entities      Vektorindex (ingest-vektor, ingest-graph)
+  delikterfassung/*.parquet             typisierte Tabellen (silver-tables)
+  lancedb/chunks, lancedb/entities      Vektorindex (ingest-vector, ingest-graph)
   graph/extraction/**/*.json            LLM-Extraktion je Dokument (Cache)
   graph/knowledge.lbug                  Property-Graph (LadybugDB)
   graph/manifest.json                   Kennzahlen zum Graphen

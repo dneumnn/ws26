@@ -1,21 +1,21 @@
-"""Ingestor: Akten (s3://bronze/akten) → Silber (LanceDB + LadybugDB in s3://silver).
+"""Ingestor: case files (s3://bronze/akten) → silver (LanceDB + LadybugDB in s3://silver).
 
-Zwei getrennte Schritte, passend zur Abfolge RAG → GraphRAG:
+Two separate steps, following the course sequence RAG → GraphRAG:
 
-  vektor  Akten in Chunks zerlegen (an Absätzen), einbetten, nach
-          s3://silver/lancedb/chunks schreiben (Upsert über chunk_id).
-  graph   Pro Dokument Entitäten und Beziehungen per LLM extrahieren (ohne Ontologie),
-          jedes Ergebnis als JSON nach s3://silver/graph/extraction/ cachen,
-          daraus den Graphen komplett neu bauen → s3://silver/graph/knowledge.lbug,
-          Entitäten einbetten → s3://silver/lancedb/entities.
+  vector  Split case files into chunks (at paragraphs), embed them and write them to
+          s3://silver/lancedb/chunks (upsert on chunk_id).
+  graph   Extract entities and relationships per document with the LLM (no ontology),
+          cache every result as JSON under s3://silver/graph/extraction/,
+          rebuild the graph from all extractions → s3://silver/graph/knowledge.lbug,
+          embed the entities → s3://silver/lancedb/entities.
 
-Aufrufe (im Container):
-  python ingest.py vektor
-  python ingest.py graph --vorgaenge 20 --parallel 4
-  python ingest.py alle
+Usage (inside the container):
+  python ingest.py vector
+  python ingest.py graph --cases 20 --parallel 4
+  python ingest.py all
 
-Wiederholbar: Chunk-IDs sind deterministisch, Extraktionen werden nur einmal gerechnet
-(außer mit --neu), der Graph entsteht bei jedem Lauf frisch aus allen Extraktionen.
+Idempotent: chunk ids are deterministic, extractions are computed only once
+(unless --force), and the graph is rebuilt from all extractions on every run.
 """
 import argparse
 import json
@@ -34,24 +34,25 @@ from botocore.exceptions import ClientError
 from openai import OpenAI
 from pydantic import BaseModel, Field, ValidationError
 
-from gemeinsam import BRONZE_BUCKET, S3_ENDPOINT, SILVER_BUCKET, ensure_buckets, list_keys, s3_client
+from common import BRONZE_BUCKET, S3_ENDPOINT, SILVER_BUCKET, ensure_buckets, list_keys, s3_client
 
-# --------------------------------------------------------------------------- Konfiguration
+# --------------------------------------------------------------------------- configuration
 LLM_MODEL = os.environ["LLM_MODEL"]
 EMBED_MODEL = os.environ["EMBED_MODEL"]
-llm = OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key="lokal", timeout=600)
+llm = OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key="local", timeout=600)
 
-# Thinking aus: Ollama liest reasoning_effort, oMLX chat_template_kwargs.
-# Den Parameter des jeweils anderen Servers ignorieren beide (getestet in Block 2).
-OHNE_THINKING = {"reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}}
+# Thinking off: Ollama reads reasoning_effort, oMLX reads chat_template_kwargs.
+# Each server ignores the other one's parameter (tested in block 2).
+NO_THINKING = {"reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}}
 
-CHUNK_MAX_ZEICHEN = 1200
+CHUNK_MAX_CHARS = 1200
 EMBED_BATCH = 32
-GRAPH_LOKAL = os.path.join(tempfile.gettempdir(), "knowledge.lbug")
+GRAPH_LOCAL = os.path.join(tempfile.gettempdir(), "knowledge.lbug")
 GRAPH_KEY = "graph/knowledge.lbug"
 EXTRACTION_PREFIX = "graph/extraction/"
+CASES_PREFIX = "akten/"  # data layout keeps the German folder name
 
-LANCE_OPTIONEN = {
+LANCE_OPTIONS = {
     "aws_endpoint": S3_ENDPOINT,
     "aws_access_key_id": os.environ["AWS_ACCESS_KEY_ID"],
     "aws_secret_access_key": os.environ["AWS_SECRET_ACCESS_KEY"],
@@ -64,271 +65,272 @@ s3 = s3_client()
 
 
 def lance():
-    return lancedb.connect(f"s3://{SILVER_BUCKET}/lancedb", storage_options=LANCE_OPTIONEN)
+    return lancedb.connect(f"s3://{SILVER_BUCKET}/lancedb", storage_options=LANCE_OPTIONS)
 
 
-# --------------------------------------------------------------------------- Dokumente
-def dokumente(args):
-    """Schlüssel akten/<Vorgangsnummer>/<Datei>.txt, optional auf eine Teilmenge beschränkt."""
-    keys = sorted(k for k in list_keys(s3, BRONZE_BUCKET, "akten/") if k.endswith(".txt"))
-    if args.vorgang:
-        keys = [k for k in keys if k.split("/")[1] in set(args.vorgang)]
-    elif args.vorgaenge:
-        auswahl = sorted({k.split("/")[1] for k in keys})[: args.vorgaenge]
-        keys = [k for k in keys if k.split("/")[1] in set(auswahl)]
+# --------------------------------------------------------------------------- documents
+def documents(args):
+    """Keys akten/<case number>/<file>.txt, optionally restricted to a subset of cases."""
+    keys = sorted(k for k in list_keys(s3, BRONZE_BUCKET, CASES_PREFIX) if k.endswith(".txt"))
+    if args.case:
+        keys = [k for k in keys if k.split("/")[1] in set(args.case)]
+    elif args.cases:
+        selection = sorted({k.split("/")[1] for k in keys})[: args.cases]
+        keys = [k for k in keys if k.split("/")[1] in set(selection)]
     if not keys:
-        raise SystemExit(f"Keine Akten unter s3://{BRONZE_BUCKET}/akten/ – zuerst bronze-upload ausführen.")
-    print(f"{len(keys)} Dokumente aus {len({k.split('/')[1] for k in keys})} Vorgängen.")
+        raise SystemExit(f"No case files under s3://{BRONZE_BUCKET}/{CASES_PREFIX} – run bronze-upload first.")
+    print(f"{len(keys)} documents from {len({k.split('/')[1] for k in keys})} cases.")
     return keys
 
 
-def lies(key):
+def read(key):
     return s3.get_object(Bucket=BRONZE_BUCKET, Key=key)["Body"].read().decode("utf-8")
 
 
-def meta(key):
-    _, vorgang, datei = key.split("/")
-    typ = re.sub(r"^\d+_", "", datei[:-4])  # 03_vernehmung_1.txt → vernehmung_1
-    return vorgang, typ
+def metadata(key):
+    _, case_number, filename = key.split("/")
+    doc_type = re.sub(r"^\d+_", "", filename[:-4])  # 03_vernehmung_1.txt → vernehmung_1
+    return case_number, doc_type
 
 
-# --------------------------------------------------------------------------- Embeddings
-def einbetten(texte):
-    vektoren = []
-    for i in range(0, len(texte), EMBED_BATCH):
-        res = llm.embeddings.create(model=EMBED_MODEL, input=texte[i : i + EMBED_BATCH])
-        vektoren.extend(d.embedding for d in sorted(res.data, key=lambda d: d.index))
-    return vektoren
+# --------------------------------------------------------------------------- embeddings
+def embed(texts):
+    vectors = []
+    for i in range(0, len(texts), EMBED_BATCH):
+        response = llm.embeddings.create(model=EMBED_MODEL, input=texts[i : i + EMBED_BATCH])
+        vectors.extend(d.embedding for d in sorted(response.data, key=lambda d: d.index))
+    return vectors
 
 
-def als_tabelle(zeilen, felder):
-    dim = len(zeilen[0]["vector"])
-    schema = pa.schema([(f, pa.string()) for f in felder] + [("vector", pa.list_(pa.float32(), dim))])
-    return pa.Table.from_pylist(zeilen, schema=schema)
+def to_table(rows, fields):
+    dim = len(rows[0]["vector"])
+    schema = pa.schema([(f, pa.string()) for f in fields] + [("vector", pa.list_(pa.float32(), dim))])
+    return pa.Table.from_pylist(rows, schema=schema)
 
 
-# --------------------------------------------------------------------------- Schritt vektor
-def chunks_aus(text):
-    """Chunking an der Dokumentstruktur: Absätze zusammenfassen bis CHUNK_MAX_ZEICHEN."""
-    absaetze = [a.strip() for a in re.split(r"\n\s*\n", text) if a.strip()]
-    chunks, aktuell = [], ""
-    for a in absaetze:
-        if aktuell and len(aktuell) + len(a) + 2 > CHUNK_MAX_ZEICHEN:
-            chunks.append(aktuell)
-            aktuell = a
+# --------------------------------------------------------------------------- step: vector
+def split_into_chunks(text):
+    """Chunk along the document structure: merge paragraphs up to CHUNK_MAX_CHARS."""
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    chunks, current = [], ""
+    for p in paragraphs:
+        if current and len(current) + len(p) + 2 > CHUNK_MAX_CHARS:
+            chunks.append(current)
+            current = p
         else:
-            aktuell = f"{aktuell}\n\n{a}" if aktuell else a
-    if aktuell:
-        chunks.append(aktuell)
+            current = f"{current}\n\n{p}" if current else p
+    if current:
+        chunks.append(current)
     return chunks
 
 
-def schritt_vektor(args):
-    zeilen = []
-    for key in dokumente(args):
-        vorgang, typ = meta(key)
-        for i, chunk in enumerate(chunks_aus(lies(key))):
-            zeilen.append({
+def step_vector(args):
+    rows = []
+    for key in documents(args):
+        case_number, doc_type = metadata(key)
+        for i, chunk in enumerate(split_into_chunks(read(key))):
+            rows.append({
                 "chunk_id": f"{key}#{i}",
-                "vorgangsnummer": vorgang,
-                "dokument": key,
-                "dokumenttyp": typ,
-                # Kontext-Kopf: macht jeden Chunk auch ohne Nachbarn verständlich
-                "text": f"[Vorgang {vorgang} · {typ}]\n{chunk}",
+                "case_number": case_number,
+                "document": key,
+                "document_type": doc_type,
+                # context header: makes every chunk understandable on its own
+                "text": f"[Vorgang {case_number} · {doc_type}]\n{chunk}",
             })
-    print(f"{len(zeilen)} Chunks, bette ein mit {EMBED_MODEL} …")
+    print(f"{len(rows)} chunks, embedding with {EMBED_MODEL} …")
     t0 = time.time()
-    for z, v in zip(zeilen, einbetten([z["text"] for z in zeilen])):
-        z["vector"] = v
+    for row, vector in zip(rows, embed([r["text"] for r in rows])):
+        row["vector"] = vector
 
-    tab = als_tabelle(zeilen, ["chunk_id", "vorgangsnummer", "dokument", "dokumenttyp", "text"])
+    table = to_table(rows, ["chunk_id", "case_number", "document", "document_type", "text"])
     db = lance()
     try:
         tbl = db.open_table("chunks")
-        tbl.merge_insert("chunk_id").when_matched_update_all().when_not_matched_insert_all().execute(tab)
-    except ValueError:  # Tabelle existiert noch nicht
-        tbl = db.create_table("chunks", data=tab)
-    print(f"chunks: {tbl.count_rows()} Zeilen in s3://{SILVER_BUCKET}/lancedb ({time.time() - t0:.0f} s)")
+        tbl.merge_insert("chunk_id").when_matched_update_all().when_not_matched_insert_all().execute(table)
+    except ValueError:  # table does not exist yet
+        tbl = db.create_table("chunks", data=table)
+    print(f"chunks: {tbl.count_rows()} rows in s3://{SILVER_BUCKET}/lancedb ({time.time() - t0:.0f} s)")
 
 
-# --------------------------------------------------------------------------- Schritt graph
-class Entitaet(BaseModel):
-    name: str = Field(description="Name der Entität, so wie er im Text steht")
-    type: str = Field(description="Kategorie in einem Wort, frei gewählt")
+# --------------------------------------------------------------------------- step: graph
+class Entity(BaseModel):
+    name: str = Field(description="Name of the entity as it appears in the text")
+    type: str = Field(description="Category in one word, freely chosen")
 
 
-class Beziehung(BaseModel):
-    source: str = Field(description="Name der Quell-Entität (aus entities)")
-    target: str = Field(description="Name der Ziel-Entität (aus entities)")
-    relation: str = Field(description="Beziehungstyp in GROSSBUCHSTABEN, z. B. WOHNT_IN")
-    context: str = Field(description="Kurzer Beleg aus dem Text")
+class Relationship(BaseModel):
+    source: str = Field(description="Name of the source entity (from entities)")
+    target: str = Field(description="Name of the target entity (from entities)")
+    relation: str = Field(description="Relationship type in UPPER_CASE, e.g. LIVES_IN")
+    context: str = Field(description="Short evidence from the text")
 
 
-class Extraktion(BaseModel):
-    entities: list[Entitaet] = Field(default_factory=list)
-    relationships: list[Beziehung] = Field(default_factory=list)
+class Extraction(BaseModel):
+    entities: list[Entity] = Field(default_factory=list)
+    relationships: list[Relationship] = Field(default_factory=list)
 
 
 PROMPT = (
-    "Extrahiere alle relevanten Entitäten und ihre Beziehungen aus dem folgenden Dokument. "
-    "Verwende in 'relationships' nur Namen, die auch in 'entities' vorkommen. "
-    "Antworte ausschließlich mit JSON nach diesem Schema, ohne Erläuterung:\n"
-    + json.dumps(Extraktion.model_json_schema(), ensure_ascii=False)
+    "Extract all relevant entities and their relationships from the following document. "
+    "Use only names in 'relationships' that also appear in 'entities'. "
+    "Keep names in the language of the document. "
+    "Answer with JSON only, following this schema, without explanation:\n"
+    + json.dumps(Extraction.model_json_schema(), ensure_ascii=False)
 )
 
 
-def json_aus(text):
-    """Robust gegen Denkspuren, Code-Zäune und Vor-/Nachtext."""
+def parse_json(text):
+    """Robust against thinking traces, code fences and leading/trailing text."""
     text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
-    start, ende = text.find("{"), text.rfind("}")
-    if start < 0 or ende <= start:
-        raise ValueError("kein JSON-Objekt in der Antwort")
-    return Extraktion.model_validate_json(text[start : ende + 1])
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("no JSON object in the answer")
+    return Extraction.model_validate_json(text[start : end + 1])
 
 
-def frage_llm(text, json_modus=True):
-    kwargs = {"response_format": {"type": "json_object"}} if json_modus else {}
-    res = llm.chat.completions.create(
+def ask_llm(text, json_mode=True):
+    kwargs = {"response_format": {"type": "json_object"}} if json_mode else {}
+    response = llm.chat.completions.create(
         model=LLM_MODEL,
         messages=[{"role": "system", "content": PROMPT}, {"role": "user", "content": text}],
         temperature=0.1,
-        extra_body=OHNE_THINKING,
+        extra_body=NO_THINKING,
         **kwargs,
     )
-    return res.choices[0].message.content
+    return response.choices[0].message.content
 
 
-def extrahiere(key):
-    text = lies(key)
-    fehler = None
-    for versuch, json_modus in enumerate([True, True, False]):  # 3. Versuch ohne response_format
+def extract(key):
+    text = read(key)
+    error = None
+    for attempt, json_mode in enumerate([True, True, False]):  # 3rd attempt without response_format
         try:
-            ergebnis = json_aus(frage_llm(text, json_modus))
-            return ergebnis, versuch + 1, None
+            return parse_json(ask_llm(text, json_mode)), attempt + 1, None
         except (ValueError, ValidationError) as e:
-            fehler = f"{type(e).__name__}: {str(e)[:200]}"
-        except Exception as e:  # z. B. Server kennt response_format nicht
-            fehler = f"{type(e).__name__}: {str(e)[:200]}"
-    return Extraktion(), 3, fehler
+            error = f"{type(e).__name__}: {str(e)[:200]}"
+        except Exception as e:  # e.g. server does not support response_format
+            error = f"{type(e).__name__}: {str(e)[:200]}"
+    return Extraction(), 3, error
 
 
 def cache_key(key):
-    return EXTRACTION_PREFIX + key.removeprefix("akten/")[:-4] + ".json"
+    return EXTRACTION_PREFIX + key.removeprefix(CASES_PREFIX)[:-4] + ".json"
 
 
-def extraktionen_rechnen(keys, args):
-    vorhanden = set(list_keys(s3, SILVER_BUCKET, EXTRACTION_PREFIX))
-    offen = [k for k in keys if args.neu or cache_key(k) not in vorhanden]
-    print(f"Extraktion: {len(keys) - len(offen)} im Cache, {len(offen)} zu rechnen "
-          f"(Modell {LLM_MODEL}, {args.parallel} parallel).")
-    t0, fehler = time.time(), 0
+def run_extractions(keys, args):
+    cached = set(list_keys(s3, SILVER_BUCKET, EXTRACTION_PREFIX))
+    todo = [k for k in keys if args.force or cache_key(k) not in cached]
+    print(f"Extraction: {len(keys) - len(todo)} cached, {len(todo)} to compute "
+          f"(model {LLM_MODEL}, {args.parallel} in parallel).")
+    t0, errors = time.time(), 0
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
-        futures = {pool.submit(extrahiere, k): k for k in offen}
-        for n, fut in enumerate(as_completed(futures), 1):
-            key = futures[fut]
-            ergebnis, versuche, fehlertext = fut.result()
-            vorgang, typ = meta(key)
-            eintrag = {
-                "dokument": key, "vorgangsnummer": vorgang, "dokumenttyp": typ,
-                "modell": LLM_MODEL, "versuche": versuche, "fehler": fehlertext,
-                "zeit": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                **ergebnis.model_dump(),
+        futures = {pool.submit(extract, k): k for k in todo}
+        for n, future in enumerate(as_completed(futures), 1):
+            key = futures[future]
+            result, attempts, error = future.result()
+            case_number, doc_type = metadata(key)
+            record = {
+                "document": key, "case_number": case_number, "document_type": doc_type,
+                "model": LLM_MODEL, "attempts": attempts, "error": error,
+                "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                **result.model_dump(),
             }
             s3.put_object(Bucket=SILVER_BUCKET, Key=cache_key(key),
-                          Body=json.dumps(eintrag, ensure_ascii=False, indent=1).encode("utf-8"))
-            fehler += fehlertext is not None
-            if n % 10 == 0 or n == len(offen):
-                rest = (time.time() - t0) / n * (len(offen) - n)
-                print(f"  {n}/{len(offen)} · Fehler {fehler} · Rest ca. {rest / 60:.0f} min")
+                          Body=json.dumps(record, ensure_ascii=False, indent=1).encode("utf-8"))
+            errors += error is not None
+            if n % 10 == 0 or n == len(todo):
+                remaining = (time.time() - t0) / n * (len(todo) - n)
+                print(f"  {n}/{len(todo)} · errors {errors} · approx. {remaining / 60:.0f} min left")
 
 
-def lade_extraktionen():
-    alle = []
+def load_extractions():
+    records = []
     for key in list_keys(s3, SILVER_BUCKET, EXTRACTION_PREFIX):
         if key.endswith(".json"):
-            alle.append(json.loads(s3.get_object(Bucket=SILVER_BUCKET, Key=key)["Body"].read()))
-    return alle
+            records.append(json.loads(s3.get_object(Bucket=SILVER_BUCKET, Key=key)["Body"].read()))
+    return records
 
 
-def norm(name):
+def normalize(name):
     return " ".join((name or "").split())
 
 
-def graph_bauen(extraktionen):
-    """Baut den Graphen bei jedem Lauf frisch – kein inkrementelles MERGE auf altem Stand."""
-    tmp = os.path.dirname(GRAPH_LOKAL)
+def build_graph(extractions):
+    """Build the graph from scratch on every run – no incremental MERGE on an old state."""
+    tmp = os.path.dirname(GRAPH_LOCAL)
     for f in os.listdir(tmp):
         if f.startswith("knowledge.lbug"):
             os.remove(os.path.join(tmp, f))
-    db = lbug.Database(GRAPH_LOKAL)
+    db = lbug.Database(GRAPH_LOCAL)
     con = lbug.Connection(db)
-    con.execute("CREATE NODE TABLE Dokument(id STRING, vorgangsnummer STRING, typ STRING, PRIMARY KEY(id))")
+    con.execute("CREATE NODE TABLE Document(id STRING, case_number STRING, type STRING, PRIMARY KEY(id))")
     con.execute("CREATE NODE TABLE Entity(name STRING, type STRING, PRIMARY KEY(name))")
-    con.execute("CREATE REL TABLE ERWAEHNT(FROM Dokument TO Entity)")
-    con.execute("CREATE REL TABLE RELATED_TO(FROM Entity TO Entity, relation STRING, context STRING, dokument STRING)")
+    con.execute("CREATE REL TABLE MENTIONS(FROM Document TO Entity)")
+    con.execute("CREATE REL TABLE RELATED_TO(FROM Entity TO Entity, relation STRING, context STRING, document STRING)")
 
-    typen = defaultdict(Counter)  # Name → gesehene Typen (zeigt Inkonsistenz ohne Ontologie)
+    types = defaultdict(Counter)  # name → types seen (shows the inconsistency without an ontology)
     n_rel = 0
-    for ex in extraktionen:
-        con.execute("CREATE (:Dokument {id: $id, vorgangsnummer: $v, typ: $t})",
-                    {"id": ex["dokument"], "v": ex["vorgangsnummer"], "t": ex["dokumenttyp"]})
-        namen = set()
+    for ex in extractions:
+        con.execute("CREATE (:Document {id: $id, case_number: $c, type: $t})",
+                    {"id": ex["document"], "c": ex["case_number"], "t": ex["document_type"]})
+        names = set()
         for e in ex["entities"]:
-            name, typ = norm(e["name"]), norm(e["type"]) or "unbekannt"
+            name, etype = normalize(e["name"]), normalize(e["type"]) or "unknown"
             if not name:
                 continue
-            typen[name][typ] += 1
-            con.execute("MERGE (e:Entity {name: $n}) ON CREATE SET e.type = $t", {"n": name, "t": typ})
-            namen.add(name)
+            types[name][etype] += 1
+            con.execute("MERGE (e:Entity {name: $n}) ON CREATE SET e.type = $t", {"n": name, "t": etype})
+            names.add(name)
         for r in ex["relationships"]:
-            src, tgt = norm(r["source"]), norm(r["target"])
+            src, tgt = normalize(r["source"]), normalize(r["target"])
             if not src or not tgt:
                 continue
-            for n in (src, tgt):  # Endpunkte, die in entities fehlen, trotzdem anlegen
-                if n not in namen:
-                    con.execute("MERGE (e:Entity {name: $n}) ON CREATE SET e.type = 'unbekannt'", {"n": n})
-                    typen[n]["unbekannt"] += 1
-                    namen.add(n)
+            for n in (src, tgt):  # create endpoints that are missing from entities
+                if n not in names:
+                    con.execute("MERGE (e:Entity {name: $n}) ON CREATE SET e.type = 'unknown'", {"n": n})
+                    types[n]["unknown"] += 1
+                    names.add(n)
             con.execute(
                 "MATCH (a:Entity {name: $s}), (b:Entity {name: $t}) "
-                "CREATE (a)-[:RELATED_TO {relation: $r, context: $c, dokument: $d}]->(b)",
-                {"s": src, "t": tgt, "r": norm(r["relation"]).upper(), "c": norm(r["context"]), "d": ex["dokument"]},
+                "CREATE (a)-[:RELATED_TO {relation: $r, context: $c, document: $d}]->(b)",
+                {"s": src, "t": tgt, "r": normalize(r["relation"]).upper(), "c": normalize(r["context"]),
+                 "d": ex["document"]},
             )
             n_rel += 1
-        for n in namen:
-            con.execute("MATCH (d:Dokument {id: $d}), (e:Entity {name: $n}) CREATE (d)-[:ERWAEHNT]->(e)",
-                        {"d": ex["dokument"], "n": n})
+        for n in names:
+            con.execute("MATCH (d:Document {id: $d}), (e:Entity {name: $n}) CREATE (d)-[:MENTIONS]->(e)",
+                        {"d": ex["document"], "n": n})
 
     con.close()
-    db.close()  # schreibt alles in die eine .lbug-Datei
-    return typen, n_rel
+    db.close()  # flushes everything into the single .lbug file
+    return types, n_rel
 
 
-def schritt_graph(args):
+def step_graph(args):
     ensure_buckets(s3, SILVER_BUCKET)
-    extraktionen_rechnen(dokumente(args), args)
+    run_extractions(documents(args), args)
 
-    extraktionen = lade_extraktionen()
-    typen, n_rel = graph_bauen(extraktionen)
-    s3.upload_file(GRAPH_LOKAL, SILVER_BUCKET, GRAPH_KEY)  # S3-PUT ist atomar
+    extractions = load_extractions()
+    types, n_rel = build_graph(extractions)
+    s3.upload_file(GRAPH_LOCAL, SILVER_BUCKET, GRAPH_KEY)  # an S3 PUT is atomic
 
-    # Entitäten einbetten → semantischer Einstieg für den Agenten
-    namen = sorted(typen)
-    zeilen = [{"name": n, "type": typen[n].most_common(1)[0][0]} for n in namen]
-    for z, v in zip(zeilen, einbetten([f"{z['name']} ({z['type']})" for z in zeilen])):
-        z["vector"] = v
-    lance().create_table("entities", data=als_tabelle(zeilen, ["name", "type"]), mode="overwrite")
+    # embed entities → semantic entry point for the agent
+    names = sorted(types)
+    rows = [{"name": n, "type": types[n].most_common(1)[0][0]} for n in names]
+    for row, vector in zip(rows, embed([f"{r['name']} ({r['type']})" for r in rows])):
+        row["vector"] = vector
+    lance().create_table("entities", data=to_table(rows, ["name", "type"]), mode="overwrite")
 
-    alle_typen = Counter(t for c in typen.values() for t in c)
+    all_types = Counter(t for c in types.values() for t in c)
     manifest = {
-        "erstellt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "modell": LLM_MODEL, "embedding": EMBED_MODEL,
-        "dokumente": len(extraktionen),
-        "dokumente_mit_fehler": sum(1 for e in extraktionen if e.get("fehler")),
-        "entitaeten": len(namen), "beziehungen": n_rel,
-        "entitaetstypen": len(alle_typen),
-        "namen_mit_mehreren_typen": sum(1 for c in typen.values() if len(c) > 1),
-        "haeufigste_typen": alle_typen.most_common(15),
+        "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "model": LLM_MODEL, "embedding": EMBED_MODEL,
+        "documents": len(extractions),
+        "documents_with_error": sum(1 for e in extractions if e.get("error")),
+        "entities": len(names), "relationships": n_rel,
+        "entity_types": len(all_types),
+        "names_with_multiple_types": sum(1 for c in types.values() if len(c) > 1),
+        "most_common_types": all_types.most_common(15),
     }
     s3.put_object(Bucket=SILVER_BUCKET, Key="graph/manifest.json",
                   Body=json.dumps(manifest, ensure_ascii=False, indent=1).encode("utf-8"))
@@ -339,20 +341,20 @@ def schritt_graph(args):
 # --------------------------------------------------------------------------- CLI
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("schritt", choices=["vektor", "graph", "alle"], nargs="?", default="alle")
-    p.add_argument("--vorgaenge", type=int, help="nur die ersten N Vorgänge (Teilmenge für Übungen)")
-    p.add_argument("--vorgang", action="append", help="nur diese Vorgangsnummer(n), mehrfach möglich")
-    p.add_argument("--parallel", type=int, default=2, help="gleichzeitige LLM-Anfragen (Standard 2)")
-    p.add_argument("--neu", action="store_true", help="Extraktions-Cache ignorieren und neu rechnen")
+    p.add_argument("step", choices=["vector", "graph", "all"], nargs="?", default="all")
+    p.add_argument("--cases", type=int, help="only the first N cases (subset for exercises)")
+    p.add_argument("--case", action="append", help="only this case number; may be repeated")
+    p.add_argument("--parallel", type=int, default=2, help="concurrent LLM requests (default 2)")
+    p.add_argument("--force", action="store_true", help="ignore the extraction cache and recompute")
     args = p.parse_args()
 
     try:
-        if args.schritt in ("vektor", "alle"):
-            schritt_vektor(args)
-        if args.schritt in ("graph", "alle"):
-            schritt_graph(args)
+        if args.step in ("vector", "all"):
+            step_vector(args)
+        if args.step in ("graph", "all"):
+            step_graph(args)
     except ClientError as e:
-        raise SystemExit(f"S3-Fehler: {e}")
+        raise SystemExit(f"S3 error: {e}")
 
 
 if __name__ == "__main__":

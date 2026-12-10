@@ -26,3 +26,6 @@ ipython_config.py
 
 # Cube
 block3/cube/.cubestore/
+
+# Python
+__pycache__/

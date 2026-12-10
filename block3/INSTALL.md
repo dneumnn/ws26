@@ -157,7 +157,7 @@ OK      Cube: HTTP 200
 
 ```bash
 docker compose run --rm bronze-upload      # Akten und CSV nach S3 (Bucket bronze)
-docker compose run --rm silber-tabellen    # CSV → Parquet (Bucket silver)
+docker compose run --rm silver-tables    # CSV → Parquet (Bucket silver)
 ```
 
 Kontrolle im Browser: **http://localhost:9001** (RustFS-Konsole, Benutzer und Passwort `rustfsadmin`).
@@ -186,7 +186,7 @@ Weitere Schritte (Vektorindex, Graph, Agenten) machen wir gemeinsam am Vorlesung
 | `FEHLER Cube` direkt nach dem Start | 30 Sekunden warten und `check` wiederholen |
 | Playground: „Model files not found“ | Cube wurde gestartet, bevor der Ordner `cube/` da war: `docker compose up -d --force-recreate cube` |
 | Container werden beendet, Rechner sehr langsam | zu wenig Speicher für Colima: `colima stop`, dann `colima start --cpu 4 --memory 6` |
-| `Keine CSV unter s3://bronze/…` bei `silber-tabellen` | zuerst `bronze-upload` ausführen |
+| `Keine CSV unter s3://bronze/…` bei `silver-tables` | zuerst `bronze-upload` ausführen |
 
 ## Beenden und aufräumen
 

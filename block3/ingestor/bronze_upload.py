@@ -1,37 +1,37 @@
-"""Lädt den Bronze-Ordner (Akten + Delikterfassung) nach s3://bronze.
+"""Upload the bronze folder (case files + offence records) to s3://bronze.
 
-Simuliert die Anlieferung aus den Quellsystemen. Schlüssel = relativer Pfad,
-z. B. akten/AC-2015-936676/01_strafanzeige.txt, delikterfassung/vorgang.csv.
-Urteile werden nie hochgeladen.
+Simulates the delivery from the source systems. Key = relative path,
+e.g. akten/AC-2015-936676/01_strafanzeige.txt, delikterfassung/vorgang.csv.
+Court judgments are never uploaded.
 """
 from pathlib import Path
 
-from gemeinsam import BRONZE_BUCKET, SILVER_BUCKET, ensure_buckets, s3_client
+from common import BRONZE_BUCKET, SILVER_BUCKET, ensure_buckets, s3_client
 
-QUELLE = Path("/bronze")
-AUSSCHLUSS = {"urteile", "urteile_manifest.csv"}
+SOURCE = Path("/bronze")
+EXCLUDE = {"urteile", "urteile_manifest.csv"}
 
 
 def main():
     s3 = s3_client()
     ensure_buckets(s3, BRONZE_BUCKET, SILVER_BUCKET)
 
-    if not QUELLE.exists():
-        raise SystemExit("Ordner ./daten/bronze nicht gefunden (Volume-Mount prüfen).")
+    if not SOURCE.exists():
+        raise SystemExit("Folder ./daten/bronze not found (check the volume mount).")
 
-    n = 0
-    for pfad in sorted(QUELLE.rglob("*")):
-        rel = pfad.relative_to(QUELLE)
-        if not pfad.is_file() or rel.parts[0] in AUSSCHLUSS:
+    count = 0
+    for path in sorted(SOURCE.rglob("*")):
+        rel = path.relative_to(SOURCE)
+        if not path.is_file() or rel.parts[0] in EXCLUDE:
             continue
-        if any(teil.startswith(".") for teil in rel.parts):  # .DS_Store, .ipynb_checkpoints
+        if any(part.startswith(".") for part in rel.parts):  # .DS_Store, .ipynb_checkpoints
             continue
-        s3.upload_file(str(pfad), BRONZE_BUCKET, rel.as_posix())
-        n += 1
-        if n % 250 == 0:
-            print(f"  {n} Dateien …")
+        s3.upload_file(str(path), BRONZE_BUCKET, rel.as_posix())
+        count += 1
+        if count % 250 == 0:
+            print(f"  {count} files …")
 
-    print(f"{n} Dateien nach s3://{BRONZE_BUCKET}/ geladen.")
+    print(f"Uploaded {count} files to s3://{BRONZE_BUCKET}/.")
 
 
 if __name__ == "__main__":

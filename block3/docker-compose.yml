@@ -1,22 +1,22 @@
-# Mini-Palantir – DATENPLATTFORM (Infrastruktur + Pipelines) · IIS, WS 2026/27
+# Mini-Palantir – DATA PLATFORM (infrastructure + pipelines) · IIS, WS 2026/27
 #
-# Agenten liegen getrennt in docker-compose.agents.yml und sprechen mit der Plattform
-# nur über das Netz "mini-palantir" (S3, SPARQL, Cube-API). Diese Datei zuerst starten.
+# Agents live separately in docker-compose.agents.yml and talk to the platform only
+# through the network "mini-palantir" (S3, SPARQL, Cube API). Start this file first.
 #
-# Dauerdienste:   docker compose up -d          → rustfs, oxigraph, cube
-# Jobs (einmalig, in dieser Reihenfolge):
-#   docker compose run --rm check               Verbindungstest (S3, LLM, Embeddings, Oxigraph, Cube)
-#   docker compose run --rm bronze-upload       ./daten/bronze → s3://bronze (legt Buckets an)
-#   docker compose run --rm silber-tabellen     Delikterfassung CSV → Parquet (s3://silver)
-#   docker compose run --rm ingest-vektor       Akten → Chunks + Embeddings (LanceDB)
-#   docker compose run --rm ingest-graph        Akten → LLM-Extraktion → LadybugDB (lange Laufzeit!)
+# Services:   docker compose up -d              → rustfs, oxigraph, cube
+# Jobs (run once, in this order):
+#   docker compose run --rm check               connectivity check (S3, LLM, embeddings, Oxigraph, Cube)
+#   docker compose run --rm bronze-upload       ./daten/bronze → s3://bronze (creates the buckets)
+#   docker compose run --rm silver-tables       offence records CSV → Parquet (s3://silver)
+#   docker compose run --rm ingest-vector       case files → chunks + embeddings (LanceDB)
+#   docker compose run --rm ingest-graph        case files → LLM extraction → LadybugDB (long run!)
 #   docker compose run --rm rdf-load            s3://silver/rdf/*.ttl|*.nt → Oxigraph
-# Optionen für die Ingest-Jobs werden angehängt, z. B.:
-#   docker compose run --rm ingest-graph --vorgaenge 20 --parallel 4
+# Options for the ingest jobs are appended, e.g.:
+#   docker compose run --rm ingest-graph --cases 20 --parallel 4
 #
-# Das LLM (Ollama oder oMLX) läuft NATIV auf dem Rechner, nicht in Docker:
-# Container haben unter macOS keinen Zugriff auf die GPU (Metal).
-# Einstellungen in .env (Vorlage: .env.example). Ohne .env gelten die Defaults (Ollama).
+# The LLM (Ollama or oMLX) runs NATIVELY on the host, not in Docker:
+# containers on macOS have no access to the GPU (Metal).
+# Settings in .env (template: .env.example). Without .env the defaults apply (Ollama).
 
 name: mini-palantir
 
@@ -47,13 +47,13 @@ x-job: &job
       condition: service_healthy
 
 services:
-  # ---------------------------------------------------------------- Speicher
+  # ---------------------------------------------------------------- storage
   rustfs:
     image: rustfs/rustfs:1.0.7
     container_name: mp-rustfs
     ports:
-      - "9000:9000"   # S3-API
-      - "9001:9001"   # Web-Konsole: http://localhost:9001
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # web console: http://localhost:9001
     environment:
       RUSTFS_VOLUMES: /data
       RUSTFS_ADDRESS: 0.0.0.0:9000
@@ -72,9 +72,9 @@ services:
     restart: unless-stopped
 
   # ------------------------------------------------------ RDF / SPARQL 1.1
-  # Bereitstellungsschicht: Wahrheit sind die Turtle-Dateien in s3://silver/rdf/.
-  # rdf-load spielt sie per Graph Store Protocol ein (PUT = idempotent).
-  # Weboberfläche (YASGUI): http://localhost:7878
+  # Serving layer: the source of truth are the Turtle files in s3://silver/rdf/.
+  # rdf-load loads them via the Graph Store Protocol (PUT = idempotent).
+  # Web UI (YASGUI): http://localhost:7878
   oxigraph:
     image: ghcr.io/oxigraph/oxigraph:0.5.13
     container_name: mp-oxigraph
@@ -86,8 +86,8 @@ services:
     restart: unless-stopped
 
   # ------------------------------------------- Semantic Layer (Cube + DuckDB)
-  # Playground: http://localhost:4000   SQL-API (Postgres-Protokoll): localhost:15432
-  # Modelle: ./cube/model/*.yml lesen Parquet direkt aus s3://silver
+  # Playground: http://localhost:4000   SQL API (Postgres protocol): localhost:15432
+  # Models: ./cube/model/**/*.yml read Parquet directly from s3://silver
   cube:
     image: cubejs/cube:v1.8.35
     container_name: mp-cube
@@ -114,7 +114,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # ------------------------------------------------------------------- Jobs
+  # ------------------------------------------------------------------- jobs
   check:
     <<: *job
     entrypoint: ["python", "check.py"]
@@ -123,15 +123,15 @@ services:
     <<: *job
     entrypoint: ["python", "bronze_upload.py"]
     volumes:
-      - ./daten/bronze:/bronze:ro   # einzige Stelle, an der ein Host-Ordner gelesen wird
+      - ./daten/bronze:/bronze:ro   # the only place where a host folder is read
 
-  silber-tabellen:
+  silver-tables:
     <<: *job
-    entrypoint: ["python", "silber_tabellen.py"]
+    entrypoint: ["python", "silver_tables.py"]
 
-  ingest-vektor:
+  ingest-vector:
     <<: *job
-    entrypoint: ["python", "ingest.py", "vektor"]
+    entrypoint: ["python", "ingest.py", "vector"]
 
   ingest-graph:
     <<: *job
@@ -148,7 +148,7 @@ services:
 
 networks:
   default:
-    name: mini-palantir   # fester Name, damit die Agenten-Datei andocken kann
+    name: mini-palantir   # fixed name so the agents file can attach
 
 volumes:
   rustfs_data:

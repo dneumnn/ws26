@@ -1,4 +1,4 @@
-"""Gemeinsame Konfiguration der Jobs (S3-Client für RustFS, Bucket-Namen)."""
+"""Shared configuration for the platform jobs (S3 client for RustFS, bucket names)."""
 import os
 
 import boto3
@@ -11,7 +11,7 @@ SILVER_BUCKET = os.environ.get("SILVER_BUCKET", "silver")
 
 
 def s3_client():
-    # RustFS braucht Path-Style (http://rustfs:9000/<bucket>/<key>)
+    # RustFS needs path-style addressing (http://rustfs:9000/<bucket>/<key>)
     return boto3.client(
         "s3",
         endpoint_url=S3_ENDPOINT,
@@ -28,11 +28,11 @@ def ensure_buckets(s3, *buckets):
             s3.head_bucket(Bucket=bucket)
         except ClientError:
             s3.create_bucket(Bucket=bucket)
-            print(f"Bucket '{bucket}' angelegt.")
+            print(f"Created bucket '{bucket}'.")
 
 
 def list_keys(s3, bucket, prefix=""):
-    """Alle Schlüssel unter prefix (paginiert – list_objects_v2 liefert max. 1.000 je Aufruf)."""
+    """All keys below prefix (paginated: list_objects_v2 returns at most 1,000 per call)."""
     for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
         for obj in page.get("Contents", []):
             yield obj["Key"]

@@ -4,7 +4,7 @@ Cube liest die Parquet-Dateien aus `s3://silver/delikterfassung/` über DuckDB u
 fachliches Modell mit Kennzahlen und Dimensionen bereit. Der Container mountet dieses Verzeichnis
 nach `/cube/conf`; Änderungen an den YAML-Dateien greifen im Dev-Modus ohne Neustart.
 
-Voraussetzung: Der Job `silber-tabellen` ist gelaufen.
+Voraussetzung: Der Job `silver-tables` ist gelaufen.
 
 ## Aufruf
 

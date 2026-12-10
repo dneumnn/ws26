@@ -18,35 +18,35 @@ Voraussetzung: Die Plattform läuft (`docker compose up -d`).
 |---|---|---|---|
 | `check` | `check.py` | Prüft S3, LLM, Embeddings, Oxigraph und Cube; Ausgabe je Zeile OK/FEHLER mit Hinweis | Sekunden |
 | `bronze-upload` | `bronze_upload.py` | Legt die Buckets an und lädt `daten/bronze/` nach `s3://bronze` (ohne Urteile, ohne versteckte Dateien) | < 1 min |
-| `silber-tabellen` | `silber_tabellen.py` | Wandelt die Delikterfassung von CSV in Parquet um (DuckDB) → `s3://silver/delikterfassung/` | Sekunden |
-| `ingest-vektor` | `ingest.py vektor` | Zerlegt die Akten in Chunks, bettet sie ein → `s3://silver/lancedb/chunks` | Minuten |
+| `silver-tables` | `silver_tables.py` | Wandelt die Delikterfassung von CSV in Parquet um (DuckDB) → `s3://silver/delikterfassung/` | Sekunden |
+| `ingest-vector` | `ingest.py vector` | Zerlegt die Akten in Chunks, bettet sie ein → `s3://silver/lancedb/chunks` | Minuten |
 | `ingest-graph` | `ingest.py graph` | Extrahiert Entitäten und Beziehungen per LLM, baut den Property-Graphen → `s3://silver/graph/` | Stunden (Vollauf) |
 | `rdf-load` | `rdf_load.py` | Spielt alle RDF-Dateien aus `s3://silver/rdf/` in Oxigraph ein | Sekunden |
 
-Empfohlene Reihenfolge: `check` → `bronze-upload` → `silber-tabellen` → `ingest-vektor` → `ingest-graph`.
+Empfohlene Reihenfolge: `check` → `bronze-upload` → `silver-tables` → `ingest-vector` → `ingest-graph`.
 
 ## ingest.py im Detail
 
 ```
-ingest.py {vektor|graph|alle} [--vorgaenge N] [--vorgang NR ...] [--parallel N] [--neu]
+ingest.py {vector|graph|all} [--cases N] [--case NR ...] [--parallel N] [--force]
 ```
 
 | Option | Bedeutung |
 |---|---|
-| `--vorgaenge N` | nur die ersten N Vorgänge (alphabetisch) – für Übungen |
-| `--vorgang NR` | nur diese Vorgangsnummer, mehrfach möglich |
+| `--cases N` | nur die ersten N Vorgänge (alphabetisch) – für Übungen |
+| `--case NR` | nur diese Vorgangsnummer, mehrfach möglich |
 | `--parallel N` | gleichzeitige LLM-Anfragen beim Graph-Schritt (Standard 2) |
-| `--neu` | Extraktions-Cache ignorieren und neu rechnen |
+| `--force` | Extraktions-Cache ignorieren und neu rechnen |
 
 Beispiele:
 
 ```bash
-docker compose run --rm ingest-vektor
-docker compose run --rm ingest-graph --vorgaenge 5 --parallel 2
-docker compose run --rm ingest-graph --vorgang AC-2016-177811 --neu
+docker compose run --rm ingest-vector
+docker compose run --rm ingest-graph --cases 5 --parallel 2
+docker compose run --rm ingest-graph --case AC-2016-177811 --force
 ```
 
-**Schritt `vektor`**
+**Schritt `vector`**
 - Chunking an Absätzen, höchstens 1.200 Zeichen je Chunk
 - Jeder Chunk beginnt mit `[Vorgang <Nr> · <Dokumenttyp>]`, damit er allein verständlich ist
 - Chunk-IDs sind fest (`<Schlüssel>#<n>`); ein erneuter Lauf aktualisiert, statt zu verdoppeln
@@ -57,7 +57,7 @@ docker compose run --rm ingest-graph --vorgang AC-2016-177811 --neu
 2. Jedes Ergebnis wird als JSON unter `s3://silver/graph/extraction/` gespeichert. Ein
    abgebrochener Lauf setzt dort wieder an; fertige Dokumente werden nicht neu gerechnet.
 3. Der Graph wird bei jedem Lauf aus **allen** gespeicherten Extraktionen neu gebaut:
-   Knoten `Dokument`, `Entity`; Kanten `ERWAEHNT` (Dokument → Entity) und `RELATED_TO`
+   Knoten `Document`, `Entity`; Kanten `MENTIONS` (Document → Entity) und `RELATED_TO`
    (Entity → Entity, mit Beziehung, Beleg und Dokument).
 4. Upload nach `s3://silver/graph/knowledge.lbug`, Entitäten eingebettet nach
    `s3://silver/lancedb/entities`.
@@ -83,7 +83,7 @@ Alle Jobs lesen ihre Einstellungen aus Umgebungsvariablen, die `docker-compose.y
 
 | Datei | Inhalt |
 |---|---|
-| `gemeinsam.py` | S3-Client (Path-Style für RustFS), Buckets anlegen, Schlüssel seitenweise auflisten |
+| `common.py` | S3-Client (Path-Style für RustFS), Buckets anlegen, Schlüssel seitenweise auflisten |
 | `Dockerfile` | Python 3.12; installiert die DuckDB-Erweiterung `httpfs` schon beim Build |
 | `requirements.txt` | feste Versionen |
 
