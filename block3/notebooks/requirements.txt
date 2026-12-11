@@ -1,0 +1,7 @@
+jupyter
+haystack-ai
+lancedb==0.41.0
+ollama==0.6.5
+pyarrow==26.0.1
+lancedb-haystack
+ollama-haystack==7.2.3
