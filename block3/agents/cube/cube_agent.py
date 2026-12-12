@@ -184,7 +184,9 @@ class CubeAgent(ReActAgent):
         )
 
     def tools(self, request=None):
-        return [
+
+        _tools = super().tools()
+        _tools.extend([
             Tool("describe_view",
                  "Shows all measures and dimensions of a view with descriptions and allowed values. "
                  "Call it before the first query on a view.",
@@ -192,7 +194,8 @@ class CubeAgent(ReActAgent):
                  run_describe_view),
             Tool("query", "Queries a view. Returns exact numbers from the offence records.",
                  QUERY_PARAMETERS, run_query),
-        ]
+        ])
+        return _tools
 
     def ready(self):
         views()

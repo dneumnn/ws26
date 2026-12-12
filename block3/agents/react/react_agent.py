@@ -34,9 +34,11 @@ Settings (LLM_BASE_URL, LLM_MODEL, THINKING, MAX_STEPS, MAX_CONTEXT_CHARS, CORS_
 environment or, for local runs, from the nearest .env file (block3/.env) via python-dotenv.
 """
 import ast
+from contextlib import asynccontextmanager
 import json
 import operator
 import os
+import sys
 import re
 import time
 import uuid
@@ -49,6 +51,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from openai import OpenAI
 from pydantic import BaseModel, Field
+
+import logging
+logger = logging.getLogger("app")
+
 
 # Settings come from the environment. For local runs (without Docker) they are read from the
 # nearest .env file above this module (block3/.env). Variables already set – e.g. by
@@ -209,10 +215,14 @@ class ReActAgent:
         trace = []
 
         for _ in range(self.max_steps):
+            logger.info(ctx.assemble())
             response = self.llm.chat.completions.create(                     # Thought (+ Action)
                 model=self.model, messages=ctx.assemble(), temperature=0.1,
                 extra_body={} if self.thinking else NO_THINKING, **kwargs)
             msg = response.choices[0].message
+
+            logger.info(msg)
+
             if not msg.tool_calls:                                           # no action → answer
                 return Answer(answer=msg.content or "", steps=trace, sources=ctx.sources,
                               context_chars=ctx.sizes())
@@ -260,7 +270,24 @@ class ReActAgent:
 
     # ---- web service ----------------------------------------------------------------------------
     def create_app(self) -> FastAPI:
-        app = FastAPI(title=f"Mini-Palantir · {self.name} agent")
+
+        @asynccontextmanager
+        async def lifespan(app: FastAPI):
+            handler = logging.StreamHandler(sys.stdout)
+            handler.setFormatter(
+                logging.Formatter("%(levelname)s:     %(name)s - %(message)s")
+            )
+            logger.handlers = [handler]
+            logger.setLevel(logging.INFO)
+            logger.propagate = False
+
+            logger.info("LLM-Provider %s", llm_base_url())
+            logger.info("LLM-Model    %s", os.environ.get("LLM_MODEL"))
+
+            yield
+
+        app = FastAPI(title=f"Mini-Palantir · {self.name} agent", lifespan=lifespan)
+        
         # CORS: lets a browser chat client (other port or opened as file) call the agent.
         # CORS_ORIGINS is a comma-separated list; default "*" is fine for a local teaching setup.
         origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()]
@@ -270,6 +297,8 @@ class ReActAgent:
 
         @app.post("/ask", response_model=Answer)
         def ask(req: request_model):
+
+            logger.info(req)
             try:
                 agent.ready()
             except Exception as e:
