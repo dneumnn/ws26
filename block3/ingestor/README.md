@@ -50,6 +50,7 @@ docker compose run --rm ingest-graph --case AC-2016-177811 --force
 - Chunking an Absätzen, höchstens 1.200 Zeichen je Chunk
 - Jeder Chunk beginnt mit `[Vorgang <Nr> · <Dokumenttyp>]`, damit er allein verständlich ist
 - Chunk-IDs sind fest (`<Schlüssel>#<n>`); ein erneuter Lauf aktualisiert, statt zu verdoppeln
+- Danach wird ein Volltextindex (BM25, Sprache Deutsch) auf `text` angelegt – genutzt von der Volltext- und hybriden Suche des Haystack-RAG-Agenten
 
 **Schritt `graph`**
 1. Ein LLM-Aufruf je Dokument (Thinking aus, JSON-Ausgabe, bis zu drei Versuche). Es gibt

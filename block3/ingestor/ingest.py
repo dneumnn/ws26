@@ -149,6 +149,8 @@ def step_vector(args):
         tbl.merge_insert("chunk_id").when_matched_update_all().when_not_matched_insert_all().execute(table)
     except ValueError:  # table does not exist yet
         tbl = db.create_table("chunks", data=table)
+    # full-text index (BM25) for lexical/hybrid search, e.g. by the Haystack RAG agent
+    tbl.create_fts_index("text", replace=True, language="German")
     print(f"chunks: {tbl.count_rows()} rows in s3://{SILVER_BUCKET}/lancedb ({time.time() - t0:.0f} s)")
 
 

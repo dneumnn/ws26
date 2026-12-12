@@ -32,3 +32,6 @@ __pycache__/
 
 # LanceDB
 *.lance/
+
+# Claude and other Code Agents
+CLAUDE.md

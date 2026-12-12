@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mini-Palantir · Chat</title>
 <!--
-  Web chat client for the Mini-Palantir agents (react :8001, cube :8002, rag :8003).
+  Web chat client for the Mini-Palantir agents (react :8001, cube :8002, rag :8003, rag-haystack :8004).
   Single file, no build step, no external resources: open it directly in the browser.
   The agents must allow CORS (CORS_ORIGINS, default "*").
   Other host: chat.html?host=192.168.1.20
@@ -242,6 +242,9 @@ const AGENTS = {
   rag:   { port: 8003, label: "RAG-Agent", desc: "Suche in den Akten (Vektorsuche und Graph)",
            examples: ["Welche Akten erwähnen einen Bolzenschneider?", "Was ist über die Fahrzeuge in den Akten bekannt?",
                       "Gibt es Hinweise, dass ungeklärte Taten zusammenhängen?", "Fasse die Akte mit den meisten Zeugen zusammen."] },
+  "rag-haystack": { port: 8004, label: "RAG-Agent (Haystack)", desc: "Suche in den Akten (Haystack: Vektor- und Volltextsuche)",
+           examples: ["Wo taucht das Fahrzeug mit dem Kennzeichen K-PH 501 auf?", "Welche Akten erwähnen einen Bolzenschneider?",
+                      "Womit wurde in Vorgang AC-2016-177811 gedroht?", "Was ist in der Industriestraße 42 in Köln-Westhoven passiert?"] },
 };
 const CTX_PARTS = [  // context_chars keys → formula components
   ["instr", "c_instr", "Instruktion"], ["tools", "c_tools", "Werkzeuge"], ["mem", "c_mem", "Verlauf"],

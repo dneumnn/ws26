@@ -1,0 +1,3 @@
+boto3==1.44.14
+lancedb==0.41.0
+haystack-ai==3.6.0

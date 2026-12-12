@@ -11,6 +11,7 @@ keine gemeinsamen Volumes.
 | ReAct-Agent | `react/` | 8001 | `today`, `days_between`, `calculate` | – |
 | Cube-Agent | `cube/` | 8002 | `describe_view`, `query` | Cube-Views |
 | RAG-Agent | `rag/` | 8003 | `search_passages`, `explore_graph` | `s3://silver` (LanceDB + LadybugDB) |
+| RAG-Agent (Haystack) | `rag_haystack/` | 8004 | `search_passages` (Vektor-, Volltext-, hybride Suche) | `s3://silver/lancedb/chunks` |
 
 Reihenfolge in der Vorlesung: ReAct-Agent (Wiederholung ReAct aus Block 2 + Context-Engineering-Formel) → Cube-Agent → RAG-Agent.
 
@@ -188,6 +189,42 @@ curl -s localhost:8003/ask -H 'Content-Type: application/json' \
 - Lädt der Ingestor einen neuen Graphen hoch, erkennt der Agent das am ETag und tauscht ihn im
   laufenden Betrieb aus.
 - Voraussetzung: `ingest-vector` (alle Modi) und `ingest-graph` (Modi `graph`, `hybrid`).
+
+## RAG-Agent mit Haystack (`rag_haystack/rag_haystack_agent.py`)
+
+Zweite Variante des RAG-Agenten: dieselbe ReAct-Schleife, aber die Retrieval-Seite ist als
+**Haystack-Pipeline** gebaut wie im Notebook `notebooks/RAG.ipynb`. Die Antwort formuliert weiterhin
+der Agent selbst; Haystack liefert nur die Treffer.
+
+Gelesen wird die Tabelle `chunks` des Ingestors. Weil der `LanceDBDocumentStore` von Haystack ein
+eigenes Tabellenschema erwartet, lesen zwei eigene Komponenten (`LanceChunkEmbeddingRetriever`,
+`LanceChunkFTSRetriever`) das Schema des Ingestors und machen aus jeder Zeile ein Haystack-`Document`.
+
+```mermaid
+flowchart LR
+  Q[query] --> E[text_embedder<br/>OpenAITextEmbedder] --> V[vector_retriever]
+  Q --> F[fts_retriever<br/>BM25]
+  V & F --> J[joiner<br/>Reciprocal Rank Fusion]
+```
+
+| `mode` | Pipeline | Stärke |
+|---|---|---|
+| `vector` | `text_embedder` → `vector_retriever` | Bedeutung, Umschreibungen |
+| `fulltext` | `fts_retriever` | exakte Namen, Kennzeichen, Vorgangsnummern |
+| `hybrid` | beide → `joiner` (Standard) | beides |
+
+Das Werkzeug `search_passages(query, k, case_number, document_type)` setzt optionale Metadaten als
+Vorfilter (`where`-Klausel vor der Suche). Die Spur enthält zusätzlich `mode`, `where` und `hits` mit Scores.
+
+```bash
+python -m uvicorn agents.rag_haystack.rag_haystack_agent:app --port 8004      # aus block3/
+curl -s localhost:8004/ask -H 'Content-Type: application/json' \
+  -d '{"question": "Wo taucht das Fahrzeug mit dem Kennzeichen K-PH 501 auf?", "mode": "fulltext"}'
+```
+
+- Voraussetzung: `ingest-vector`. Der Job legt auch den Volltextindex auf `text` an; fehlt er,
+  liefern `fulltext` und `hybrid` nur Vektortreffer bzw. einen Hinweis (`GET /health` → `fts_index`).
+- Das Embedding läuft über den OpenAI-kompatiblen Endpunkt (`LLM_BASE_URL`), funktioniert also mit Ollama und oMLX.
 
 ## Einstellungen
 

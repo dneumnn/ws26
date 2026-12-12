@@ -28,6 +28,7 @@ AGENTS = {
     "react": (8001, "ReAct agent (today, days_between, calculate)"),
     "cube": (8002, "Cube agent (semantic layer: describe_view, query)"),
     "rag": (8003, "RAG agent (search_passages, explore_graph)"),
+    "rag-haystack": (8004, "RAG agent with Haystack pipelines (search_passages: vector + full-text)"),
 }
 TIMEOUT_S = 600          # local LLMs with several tool calls can take minutes
 OBSERVATION_CHARS = 300  # how much of each tool result to print in the trace
