@@ -29,3 +29,6 @@ block3/cube/.cubestore/
 
 # Python
 __pycache__/
+
+# LanceDB
+*.lance/
