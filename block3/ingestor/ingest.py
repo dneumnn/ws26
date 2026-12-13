@@ -40,6 +40,8 @@ from common import BRONZE_BUCKET, S3_ENDPOINT, SILVER_BUCKET, ensure_buckets, li
 LLM_MODEL = os.environ["LLM_MODEL"]
 EMBED_MODEL = os.environ["EMBED_MODEL"]
 llm = OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key="local", timeout=600)
+# own client: the embedding model may run on a different engine than the LLM
+embedder = OpenAI(base_url=os.environ["EMBED_BASE_URL"], api_key="local", timeout=600)
 
 # Thinking off: Ollama reads reasoning_effort, oMLX reads chat_template_kwargs.
 # Each server ignores the other one's parameter (tested in block 2).
@@ -56,7 +58,7 @@ LANCE_OPTIONS = {
     "aws_endpoint": S3_ENDPOINT,
     "aws_access_key_id": os.environ["AWS_ACCESS_KEY_ID"],
     "aws_secret_access_key": os.environ["AWS_SECRET_ACCESS_KEY"],
-    "aws_region": os.environ.get("AWS_DEFAULT_REGION", "us-east-1"),
+    "aws_region": os.environ["AWS_DEFAULT_REGION"],
     "aws_allow_http": "true",
     "aws_virtual_hosted_style_request": "false",
 }
@@ -97,7 +99,7 @@ def metadata(key):
 def embed(texts):
     vectors = []
     for i in range(0, len(texts), EMBED_BATCH):
-        response = llm.embeddings.create(model=EMBED_MODEL, input=texts[i : i + EMBED_BATCH])
+        response = embedder.embeddings.create(model=EMBED_MODEL, input=texts[i : i + EMBED_BATCH])
         vectors.extend(d.embedding for d in sorted(response.data, key=lambda d: d.index))
     return vectors
 

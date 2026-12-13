@@ -68,7 +68,9 @@ das unterscheiden erst die Akten.
 
 ## Umgebung
 
-Die Verbindung zu RustFS setzt `docker-compose.yml` über die Variablen
-`CUBEJS_DB_DUCKDB_S3_*` (Endpunkt `rustfs:9000`, Path-Style, ohne SSL). Der Bucket-Name
+Die Verbindung zu RustFS steht in `block3/.env` in den Variablen `CUBEJS_DB_DUCKDB_S3_*`
+(Endpunkt `rustfs:9000`, Path-Style, ohne SSL); `docker-compose.yml` gibt sie per `env_file` an
+Cube. Endpunkt und Schlüssel müssen zu `S3_ENDPOINT` und `AWS_*` passen. API-Secret und
+SQL-Zugang kommen aus `CUBE_API_SECRET`, `CUBE_SQL_USER` und `CUBE_SQL_PASSWORD`. Der Bucket-Name
 `silver` steht fest in den `sql`-Zeilen der Cubes; wer `SILVER_BUCKET` ändert, muss ihn dort
 mitändern.

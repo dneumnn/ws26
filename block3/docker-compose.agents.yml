@@ -1,0 +1,65 @@
+# Mini-Palantir – AGENTS (consumers of the data platform) · IIS, WS 2026/27
+#
+# Prerequisite: the platform is running (docker compose up -d) and silver is populated.
+# All settings live in .env (required: cp .env.example .env); this file holds no defaults.
+#   docker compose -f docker-compose.agents.yml up -d --build
+#   docker compose -f docker-compose.agents.yml logs -f rag-agent
+#
+# Rules for every agent:
+#   - own folder agents/<name>/ with its own Dockerfile and requirements.txt;
+#     build context is ./agents so every agent can import react/react_agent.py (ReAct base)
+#   - no volumes, no depends_on on the platform: network access via S3, SPARQL or Cube API only
+#   - connect lazily and answer 503 on missing data instead of crashing
+#   - own port from 8001 upwards (8000 is taken by oMLX), same port inside and outside
+
+name: mini-palantir-agents
+
+x-agent: &agent
+  restart: unless-stopped
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  env_file: .env
+
+services:
+  # context engineering formula as ReAct agent, base of all agents (tools: today, days_between, calculate) · http://localhost:8001/docs
+  react-agent:
+    <<: *agent
+    build: {context: ./agents, dockerfile: react/Dockerfile}
+    image: mini-palantir/react-agent:1
+    container_name: mp-react-agent
+    ports:
+      - "8001:8001"
+
+  # metrics via the semantic layer (Cube views) · http://localhost:8002/docs
+  cube-agent:
+    <<: *agent
+    build: {context: ./agents, dockerfile: cube/Dockerfile}
+    image: mini-palantir/cube-agent:1
+    container_name: mp-cube-agent
+    ports:
+      - "8002:8002"
+    environment:
+      THINKING: ${CUBE_AGENT_THINKING:?set in .env}   # Qwen3.5: on/off; on = more reliable queries
+
+  # vector/graph RAG over the case files · http://localhost:8003/docs
+  rag-agent:
+    <<: *agent
+    build: {context: ./agents, dockerfile: rag/Dockerfile}
+    image: mini-palantir/rag-agent:1
+    container_name: mp-rag-agent
+    ports:
+      - "8003:8003"
+
+  # RAG with Haystack query pipelines (vector / full-text / hybrid) over s3://silver/lancedb/chunks · http://localhost:8004/docs
+  rag-haystack-agent:
+    <<: *agent
+    build: {context: ./agents, dockerfile: rag_haystack/Dockerfile}
+    image: mini-palantir/rag-haystack-agent:1
+    container_name: mp-rag-haystack-agent
+    ports:
+      - "8004:8004"
+
+networks:
+  default:
+    name: mini-palantir
+    external: true

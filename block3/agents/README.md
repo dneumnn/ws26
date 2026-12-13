@@ -88,18 +88,25 @@ Jeder Agent bietet eine interaktive API-Dokumentation unter `/docs`.
 ### Lokal ohne Docker
 
 `react_agent.py` lädt beim Import mit `python-dotenv` die nächste `.env` oberhalb des Moduls
-(also `block3/.env`). Bereits gesetzte Umgebungsvariablen haben Vorrang (`override=False`); im
-Container gibt es keine `.env`, dort setzt `docker-compose.agents.yml` die Werte. Steht in
-`LLM_BASE_URL` der Container-Name `host.docker.internal`, ersetzt der Agent ihn außerhalb eines
-Containers durch `localhost`. Fehlen Werte, gelten `http://localhost:11434/v1` und `qwen3.5:4b`.
+(also `block3/.env`) – dieselbe Datei, die `docker-compose.agents.yml` per `env_file` an die
+Container gibt. Bereits gesetzte Umgebungsvariablen haben Vorrang (`override=False`). Fehlt die
+`.env`, bricht der Start mit einem Hinweis ab; Standardwerte im Code gibt es nicht.
+
+Die Adressen in `.env` gelten aus Sicht der Container. Außerhalb eines Containers ersetzt
+`local_url()` die Namen `host.docker.internal`, `rustfs`, `cube` und `oxigraph` durch `localhost`.
+
+Aus `block3/` in der conda-Umgebung `ws26-block3` (Python 3.12, Pakete aus `agents/*/requirements.txt`):
 
 ```bash
-cd block3/agents/react
-uvicorn react_agent:app --port 8001
+python -m uvicorn agents.react.react_agent:app --port 8001
+python -m uvicorn agents.cube.cube_agent:app --port 8002
+python -m uvicorn agents.rag.rag_agent:app --port 8003
+python -m uvicorn agents.rag_haystack.rag_haystack_agent:app --port 8004
 ```
 
-Cube- und RAG-Agent importieren `react_agent` und laden die `.env` damit automatisch mit. Für sie
-müssen lokal aber auch `CUBE_URL` bzw. `S3_ENDPOINT` auf `localhost` zeigen.
+Cube- und RAG-Agenten importieren `react_agent` (gelingt der Import nicht, ergänzen sie
+`agents/react/` im `sys.path`) und laden die `.env` damit automatisch mit; `CUBE_URL` und
+`S3_ENDPOINT` werden ebenfalls über `local_url()` auf `localhost` umgeschrieben.
 
 ## Gemeinsame Schnittstelle
 
@@ -224,22 +231,24 @@ curl -s localhost:8004/ask -H 'Content-Type: application/json' \
 
 - Voraussetzung: `ingest-vector`. Der Job legt auch den Volltextindex auf `text` an; fehlt er,
   liefern `fulltext` und `hybrid` nur Vektortreffer bzw. einen Hinweis (`GET /health` → `fts_index`).
-- Das Embedding läuft über den OpenAI-kompatiblen Endpunkt (`LLM_BASE_URL`), funktioniert also mit Ollama und oMLX.
+- Das Embedding läuft über den OpenAI-kompatiblen Endpunkt `EMBED_BASE_URL`, funktioniert also mit Ollama und oMLX – auch auf einer anderen Engine als das LLM.
 
 ## Einstellungen
 
-Gesetzt in `docker-compose.agents.yml`:
+Alle Werte stehen in `block3/.env` (Vorlage `.env.example`); `docker-compose.agents.yml` reicht sie
+per `env_file` an jeden Agenten weiter. Die Spalte zeigt den Wert der Vorlage.
 
-| Variable | Bedeutung | Standard |
+| Variable | Bedeutung | Vorlage |
 |---|---|---|
 | `LLM_BASE_URL`, `LLM_MODEL` | LLM-Engine auf dem Rechner und Modell | Ollama, `qwen3.5:4b` |
-| `THINKING` | Thinking an/aus | je Agent (`thinking_default`) |
+| `THINKING` | Thinking an/aus; ohne Angabe gilt `thinking_default` des Agenten. Für den Cube-Agenten aus `CUBE_AGENT_THINKING` | `true` (Cube-Agent) |
 | `MAX_STEPS` | höchstens so viele LLM-Aufrufe je Anfrage | 8 |
 | `MAX_CONTEXT_CHARS` | Budget für alle Werkzeugergebnisse einer Anfrage | 12.000 |
-| `EMBED_MODEL` | Embedding-Modell (RAG-Agent) – dasselbe wie beim Ingestor | `bge-m3` |
-| `S3_ENDPOINT`, `SILVER_BUCKET` | Silber-Layer in RustFS | |
-| `CUBE_URL`, `CUBE_API_SECRET` | Cube-API und Schlüssel zum Signieren des Tokens | |
-| `OXIGRAPH_URL` | SPARQL-Endpunkt (für künftige Agenten) | |
+| `EMBED_BASE_URL`, `EMBED_MODEL` | Engine und Embedding-Modell (RAG-Agenten) – dieselben wie beim Ingestor; die Engine darf eine andere sein als die des LLM | Ollama, `bge-m3` |
+| `S3_ENDPOINT`, `AWS_*`, `SILVER_BUCKET` | Silber-Layer in RustFS | `http://rustfs:9000`, `silver` |
+| `CUBE_URL`, `CUBE_API_SECRET` | Cube-API und Schlüssel zum Signieren des Tokens | `http://cube:4000` |
+| `OXIGRAPH_URL` | SPARQL-Endpunkt (für künftige Agenten) | `http://oxigraph:7878` |
+| `CORS_ORIGINS` | erlaubte Origins für `chat.html` | `*` |
 
 ## Einen neuen Agenten anlegen
 

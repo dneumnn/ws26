@@ -26,13 +26,13 @@ from haystack.components.joiners import DocumentJoiner
 from haystack.utils import Secret
 
 try:
-    from react_agent import Question, ReActAgent, Context, Tool, local_url, llm_base_url
+    from react_agent import Question, ReActAgent, Context, Tool, local_url, embed_base_url
 except ModuleNotFoundError:  # local run outside the image: react_agent.py lies in ../react
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "react"))
-    from react_agent import Question, ReActAgent, Context, Tool, local_url, llm_base_url
+    from react_agent import Question, ReActAgent, Context, Tool, local_url, embed_base_url
 
 S3_ENDPOINT = local_url(os.environ["S3_ENDPOINT"])
-SILVER_BUCKET = os.environ.get("SILVER_BUCKET", "silver")
+SILVER_BUCKET = os.environ["SILVER_BUCKET"]
 EMBED_MODEL = os.environ["EMBED_MODEL"]
 CHUNKS = "chunks"
 MAX_K = 10
@@ -41,7 +41,7 @@ LANCE_OPTIONS = {
     "aws_endpoint": S3_ENDPOINT,
     "aws_access_key_id": os.environ["AWS_ACCESS_KEY_ID"],
     "aws_secret_access_key": os.environ["AWS_SECRET_ACCESS_KEY"],
-    "aws_region": os.environ.get("AWS_DEFAULT_REGION", "us-east-1"),
+    "aws_region": os.environ["AWS_DEFAULT_REGION"],
     "aws_allow_http": "true",
     "aws_virtual_hosted_style_request": "false",
 }
@@ -115,8 +115,8 @@ class LanceChunkFTSRetriever:
 
 
 def text_embedder():
-    # OpenAI-compatible endpoint: works with Ollama and oMLX alike (same as the agent's LLM client)
-    return OpenAITextEmbedder(api_base_url=llm_base_url(), api_key=Secret.from_token("local"),
+    # OpenAI-compatible endpoint of the embedding engine (EMBED_BASE_URL): Ollama or oMLX
+    return OpenAITextEmbedder(api_base_url=embed_base_url(), api_key=Secret.from_token("local"),
                               model=EMBED_MODEL, timeout=120)
 
 
@@ -231,7 +231,7 @@ class RagHaystackAgent(ReActAgent):
 
     def health_info(self):
         tbl = open_table()
-        return {"embedding": EMBED_MODEL,
+        return {"embedding": EMBED_MODEL, "embedding_url": embed_base_url(),
                 "chunks": tbl.count_rows() if tbl else 0,
                 "fts_index": has_fts_index(tbl) if tbl else False,
                 "pipelines": {m: list(dict(p.graph.nodes)) for m, p in self.pipelines.items()}}

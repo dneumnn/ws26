@@ -24,7 +24,7 @@ def main():
             KEY_ID '{os.environ["AWS_ACCESS_KEY_ID"]}',
             SECRET '{os.environ["AWS_SECRET_ACCESS_KEY"]}',
             ENDPOINT '{endpoint.netloc}',
-            REGION '{os.environ.get("AWS_DEFAULT_REGION", "us-east-1")}',
+            REGION '{os.environ["AWS_DEFAULT_REGION"]}',
             URL_STYLE 'path',
             USE_SSL {str(endpoint.scheme == "https").lower()}
         )

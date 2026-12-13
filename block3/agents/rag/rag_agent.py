@@ -24,15 +24,16 @@ import lancedb
 import real_ladybug as lbug
 from botocore.config import Config
 from botocore.exceptions import ClientError
+from openai import OpenAI
 
 try:
-    from react_agent import Question, ReActAgent, Context, Tool, local_url
+    from react_agent import Question, ReActAgent, Context, Tool, embed_base_url, local_url
 except ModuleNotFoundError:  # local run outside the image: react_agent.py lies in ../react
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "react"))
-    from react_agent import Question, ReActAgent, Context, Tool, local_url
+    from react_agent import Question, ReActAgent, Context, Tool, embed_base_url, local_url
 
 S3_ENDPOINT = local_url(os.environ["S3_ENDPOINT"])
-SILVER_BUCKET = os.environ.get("SILVER_BUCKET", "silver")
+SILVER_BUCKET = os.environ["SILVER_BUCKET"]
 EMBED_MODEL = os.environ["EMBED_MODEL"]
 GRAPH_KEY = "graph/knowledge.lbug"
 
@@ -41,14 +42,14 @@ s3 = boto3.client(
     endpoint_url=S3_ENDPOINT,
     aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
     aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
-    region_name=os.environ.get("AWS_DEFAULT_REGION", "us-east-1"),
+    region_name=os.environ["AWS_DEFAULT_REGION"],
     config=Config(s3={"addressing_style": "path"}),
 )
 LANCE_OPTIONS = {
     "aws_endpoint": S3_ENDPOINT,
     "aws_access_key_id": os.environ["AWS_ACCESS_KEY_ID"],
     "aws_secret_access_key": os.environ["AWS_SECRET_ACCESS_KEY"],
-    "aws_region": os.environ.get("AWS_DEFAULT_REGION", "us-east-1"),
+    "aws_region": os.environ["AWS_DEFAULT_REGION"],
     "aws_allow_http": "true",
     "aws_virtual_hosted_style_request": "false",
 }
@@ -171,8 +172,13 @@ class RagAgent(ReActAgent):
     name = "rag"
     question_model = RagQuestion
 
+    def __init__(self):
+        super().__init__()
+        # own client: the embedding model may run on a different engine than the LLM
+        self.embedder = OpenAI(base_url=embed_base_url(), api_key="local", timeout=120)
+
     def embedding(self, text):
-        return self.llm.embeddings.create(model=EMBED_MODEL, input=text).data[0].embedding
+        return self.embedder.embeddings.create(model=EMBED_MODEL, input=text).data[0].embedding
 
     def system_prompt(self, ctx):
         return (
@@ -229,7 +235,7 @@ class RagAgent(ReActAgent):
 
     def health_info(self):
         chunks, entities = open_table("chunks"), open_table("entities")
-        return {"embedding": EMBED_MODEL,
+        return {"embedding": EMBED_MODEL, "embedding_url": embed_base_url(),
                 "chunks": chunks.count_rows() if chunks else 0,
                 "entities": entities.count_rows() if entities else 0,
                 "graph_etag": graph.etag if graph.connection() else None}

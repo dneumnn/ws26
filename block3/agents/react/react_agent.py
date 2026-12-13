@@ -30,7 +30,7 @@ Every agent derives from ReActAgent and only overrides what differs:
 Run standalone (demo tools: today, days_between, calculate):
     uvicorn react_agent:app --port 8001      docs: http://localhost:8001/docs
 
-Settings (LLM_BASE_URL, LLM_MODEL, THINKING, MAX_STEPS, MAX_CONTEXT_CHARS, CORS_ORIGINS) come from the
+Settings (LLM_BASE_URL, LLM_MODEL, EMBED_BASE_URL, THINKING, MAX_STEPS, MAX_CONTEXT_CHARS, CORS_ORIGINS) come from the
 environment or, for local runs, from the nearest .env file (block3/.env) via python-dotenv.
 """
 import ast
@@ -56,11 +56,14 @@ import logging
 logger = logging.getLogger("app")
 
 
-# Settings come from the environment. For local runs (without Docker) they are read from the
-# nearest .env file above this module (block3/.env). Variables already set – e.g. by
-# docker compose – always win (override=False); inside the image there is no .env file.
-load_dotenv(find_dotenv(), override=False)
+# All settings live in block3/.env – there are no defaults in the code. Inside a container,
+# docker compose passes them (env_file: .env). For local runs (without Docker) they are read from
+# the nearest .env file above this module. Variables already set always win (override=False).
 IN_CONTAINER = os.path.exists("/.dockerenv")
+_dotenv = find_dotenv()
+if not _dotenv and not IN_CONTAINER and "LLM_BASE_URL" not in os.environ:
+    raise RuntimeError("No .env found: create it in block3/ with 'cp .env.example .env'.")
+load_dotenv(_dotenv, override=False)
 
 
 DOCKER_HOSTS = ("host.docker.internal", "rustfs", "cube", "oxigraph")
@@ -78,7 +81,12 @@ def local_url(url: str) -> str:
 
 def llm_base_url() -> str:
     """OpenAI-compatible endpoint of Ollama/oMLX."""
-    return local_url(os.environ.get("LLM_BASE_URL", "http://localhost:11434/v1"))
+    return local_url(os.environ["LLM_BASE_URL"])
+
+
+def embed_base_url() -> str:
+    """OpenAI-compatible endpoint of the embedding model – may be a different engine than the LLM."""
+    return local_url(os.environ["EMBED_BASE_URL"])
 
 # Thinking off: Ollama reads reasoning_effort, oMLX reads chat_template_kwargs (each ignores the other).
 NO_THINKING = {"reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}}
@@ -166,10 +174,10 @@ class ReActAgent:
     thinking_default = False      # overridable per container with THINKING=true|false
 
     def __init__(self):
-        self.model = os.environ.get("LLM_MODEL", "qwen3.5:4b")
+        self.model = os.environ["LLM_MODEL"]
         self.thinking = env_flag("THINKING", self.thinking_default)
-        self.max_steps = int(os.environ.get("MAX_STEPS", "8"))
-        self.max_context_chars = int(os.environ.get("MAX_CONTEXT_CHARS", "12000"))
+        self.max_steps = int(os.environ["MAX_STEPS"])
+        self.max_context_chars = int(os.environ["MAX_CONTEXT_CHARS"])
         self.llm = OpenAI(base_url=llm_base_url(), api_key="local", timeout=300)
 
     # ---- hooks for subclasses -------------------------------------------------------------
@@ -282,7 +290,8 @@ class ReActAgent:
             logger.propagate = False
 
             logger.info("LLM-Provider %s", llm_base_url())
-            logger.info("LLM-Model    %s", os.environ.get("LLM_MODEL"))
+            logger.info("Embeddings   %s", embed_base_url())
+            logger.info("LLM-Model    %s", os.environ["LLM_MODEL"])
 
             yield
 
@@ -290,7 +299,7 @@ class ReActAgent:
         
         # CORS: lets a browser chat client (other port or opened as file) call the agent.
         # CORS_ORIGINS is a comma-separated list; default "*" is fine for a local teaching setup.
-        origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()]
+        origins = [o.strip() for o in os.environ["CORS_ORIGINS"].split(",") if o.strip()]
         app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
                            allow_headers=["Content-Type"])
         agent, request_model = self, self.question_model

@@ -26,6 +26,7 @@ def s3():
 
 
 llm = OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key="local")
+embedder = OpenAI(base_url=os.environ["EMBED_BASE_URL"], api_key="local")
 
 
 def chat():
@@ -45,8 +46,9 @@ def chat():
 
 
 def embeddings():
-    response = llm.embeddings.create(model=os.environ["EMBED_MODEL"], input="Wohnungseinbruch in Aachen")
-    return f"{os.environ['EMBED_MODEL']} → dimension {len(response.data[0].embedding)}"
+    response = embedder.embeddings.create(model=os.environ["EMBED_MODEL"], input="Wohnungseinbruch in Aachen")
+    return (f"{os.environ['EMBED_MODEL']} @ {os.environ['EMBED_BASE_URL']} → "
+            f"dimension {len(response.data[0].embedding)}")
 
 
 def oxigraph():
@@ -67,7 +69,7 @@ def cube():
 
 check("S3 (RustFS)", s3, "docker compose ps – is mp-rustfs running?")
 check("LLM", chat, "Is Ollama/oMLX running on this machine? Model pulled? Check LLM_BASE_URL.")
-check("Embeddings", embeddings, "Pull the embedding model, e.g. 'ollama pull bge-m3'.")
+check("Embeddings", embeddings, "Embedding engine running? Model pulled (e.g. 'ollama pull bge-m3')? Check EMBED_BASE_URL.")
 check("Oxigraph", oxigraph, "docker compose up -d oxigraph")
 check("Cube", cube, "docker compose up -d cube; wait ~30 s after the first start.")
 

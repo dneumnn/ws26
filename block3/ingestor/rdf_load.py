@@ -9,7 +9,7 @@ import urllib.request
 
 from common import SILVER_BUCKET, list_keys, s3_client
 
-OXIGRAPH_URL = os.environ.get("OXIGRAPH_URL", "http://oxigraph:7878")
+OXIGRAPH_URL = os.environ["OXIGRAPH_URL"]
 FORMATS = {".ttl": "text/turtle", ".nt": "application/n-triples", ".rdf": "application/rdf+xml"}
 
 

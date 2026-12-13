@@ -70,15 +70,18 @@ Lange Läufe auf dem Mac nur am Netzteil; den Ruhezustand verhindern mit
 
 ## Konfiguration
 
-Alle Jobs lesen ihre Einstellungen aus Umgebungsvariablen, die `docker-compose.yml` aus `.env` setzt:
+Alle Jobs lesen ihre Einstellungen aus `block3/.env`, die `docker-compose.yml` per `env_file`
+in den Container gibt. Standardwerte im Code gibt es nicht; fehlt eine Variable, bricht der Job ab.
 
-| Variable | Standard | Bedeutung |
-|---|---|---|
-| `LLM_BASE_URL` | `http://host.docker.internal:11434/v1` | OpenAI-kompatibler Endpunkt (Ollama; oMLX: Port 8000) |
-| `LLM_MODEL` | `qwen3.5:4b` | Modell für die Extraktion |
-| `EMBED_MODEL` | `bge-m3` | Embedding-Modell – muss mit dem des Agenten übereinstimmen |
-| `S3_ENDPOINT` | `http://rustfs:9000` | RustFS im Compose-Netz |
-| `BRONZE_BUCKET` / `SILVER_BUCKET` | `bronze` / `silver` | Bucket-Namen |
+| Variable | Bedeutung |
+|---|---|
+| `LLM_BASE_URL` | OpenAI-kompatibler Endpunkt des LLM (Ollama; oMLX: Port 8000) |
+| `EMBED_BASE_URL` | OpenAI-kompatibler Endpunkt des Embedding-Modells – darf eine andere Engine sein als das LLM |
+| `LLM_MODEL` | Modell für die Extraktion |
+| `EMBED_MODEL` | Embedding-Modell – muss samt `EMBED_BASE_URL` mit dem der Agenten übereinstimmen |
+| `S3_ENDPOINT`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | RustFS im Compose-Netz |
+| `BRONZE_BUCKET` / `SILVER_BUCKET` | Bucket-Namen |
+| `OXIGRAPH_URL`, `CUBE_URL` | Dienste für `check` und `rdf-load` |
 
 ## Dateien
 

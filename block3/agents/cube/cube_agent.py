@@ -26,8 +26,8 @@ except ModuleNotFoundError:  # local run outside the image: react_agent.py lies 
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "react"))
     from react_agent import ReActAgent, Context, Tool, local_url
 
-CUBE_URL = local_url(os.environ.get("CUBE_URL", "http://cube:4000")).rstrip("/")
-CUBE_API_SECRET = os.environ.get("CUBE_API_SECRET", "nur-lokal-aendern")
+CUBE_URL = local_url(os.environ["CUBE_URL"]).rstrip("/")
+CUBE_API_SECRET = os.environ["CUBE_API_SECRET"]
 MAX_ROWS = 50
 
 

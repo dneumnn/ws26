@@ -46,19 +46,24 @@ flowchart LR
 Schritt für Schritt für Studierende: **[INSTALL.md](INSTALL.md)**.
 
 - Docker mit Compose v2: macOS Colima (oder Docker Desktop), Windows Docker Desktop mit WSL 2, Linux Docker Engine
-- Ollama **oder** oMLX nativ auf dem Rechner (Container haben unter macOS keinen GPU-Zugriff)
+- Ollama **oder** oMLX nativ auf dem Rechner (Container haben unter macOS keinen GPU-Zugriff).
+  LLM (`LLM_BASE_URL`) und Embedding-Modell (`EMBED_BASE_URL`) haben getrennte Adressen und dürfen
+  auf verschiedenen Engines laufen, z. B. LLM auf oMLX und Embeddings auf Ollama.
 - Modelle, für Ollama z. B.:
   ```
   ollama pull qwen3.5:4b
   ollama pull bge-m3
   ```
-- Optional `.env` aus `.env.example` anlegen (LLM-Engine, Modellnamen, Zugangsdaten). Ohne `.env` gelten die Defaults für Ollama.
+- **Pflicht:** `.env` aus `.env.example` anlegen (`cp .env.example .env`). Alle Einstellungen – LLM-Engine, Modellnamen, Zugangsdaten, Adressen, Agenten-Limits – stehen nur dort; Code und Compose-Dateien enthalten keine Standardwerte.
 
 Unter Linux muss Ollama auf allen Schnittstellen lauschen (`OLLAMA_HOST=0.0.0.0`), damit die Container es über `host.docker.internal` erreichen.
 
 ## Schnellstart
 
 ```bash
+# 0. Einstellungen anlegen (einmalig)
+cp .env.example .env
+
 # 1. Datenplattform starten (RustFS, Oxigraph, Cube)
 docker compose up -d --build
 
@@ -85,8 +90,9 @@ docker compose -f docker-compose.agents.yml up -d --build
 | react-agent | http://localhost:8001/docs | Context-Engineering-Formel als ReAct-Agent, Basis aller Agenten |
 | cube-agent | http://localhost:8002/docs | Kennzahlen-Fragen über Cube |
 | rag-agent | http://localhost:8003/docs | Fragen an die Akten (Vektor / Graph / hybrid) |
+| rag-haystack-agent | http://localhost:8004/docs | Fragen an die Akten mit Haystack-Pipelines (Vektor / Volltext / hybrid) |
 
-Zugangsdaten für die RustFS-Konsole stehen in `.env` (Standard `rustfsadmin` / `rustfsadmin`, nur lokal verwenden).
+Zugangsdaten für die RustFS-Konsole sind `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` aus `.env` (Vorlage: `rustfsadmin` / `rustfsadmin`, nur lokal verwenden).
 
 ## Zwei Compose-Dateien
 
@@ -142,4 +148,9 @@ conda activate ws26-block3
 python -m pip install -r agents/react/requirements.txt
 python -m pip install -r agents/cube/requirements.txt
 python -m pip install -r agents/rag/requirements.txt
+python -m pip install -r agents/rag_haystack/requirements.txt
+python -m pip install -r notebooks/requirements.txt
 ```
+
+Agenten und Notebooks lesen beim lokalen Start dieselbe `block3/.env` wie die Container und ersetzen
+die Container-Namen (`host.docker.internal`, `rustfs`, `cube`, `oxigraph`) durch `localhost`.

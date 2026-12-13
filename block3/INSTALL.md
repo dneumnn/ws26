@@ -87,6 +87,9 @@ ollama pull bge-m3          # Embedding-Modell für die Suche
 ollama list                 # beide müssen erscheinen
 ```
 
+Wer oMLX verwendet oder LLM und Embeddings auf verschiedene Engines verteilt, trägt das später in
+`.env` ein (`LLM_BASE_URL` bzw. `EMBED_BASE_URL`, Schritt 3).
+
 **Nur Linux:** Ollama lauscht standardmäßig nur auf `localhost`. Damit die Container es erreichen,
 `OLLAMA_HOST=0.0.0.0` setzen (z. B. per `systemctl edit ollama`) und Ollama neu starten.
 
@@ -113,8 +116,15 @@ block3/
     └── delikterfassung/   7 CSV-Dateien + schnittstelle.md
 ```
 
-Eine `.env` ist nur nötig, wenn du andere Modelle oder oMLX statt Ollama verwendest
-(Vorlage: `.env.example`). Ohne `.env` gelten die Standardwerte für Ollama.
+Dann die Einstellungen anlegen – **dieser Schritt ist Pflicht**, ohne `.env` startet nichts:
+
+```bash
+cp .env.example .env
+```
+
+Alle Einstellungen (LLM-Engine, Modellnamen, Zugangsdaten, Adressen) stehen nur in dieser Datei.
+Für Ollama mit `qwen3.5:4b` und `bge-m3` passt die Vorlage unverändert; für andere Modelle oder
+oMLX die Werte in `.env` anpassen.
 
 ## Schritt 4 · Datenplattform starten
 
@@ -187,6 +197,7 @@ Weitere Schritte (Vektorindex, Graph, Agenten) machen wir gemeinsam am Vorlesung
 | Playground: „Model files not found“ | Cube wurde gestartet, bevor der Ordner `cube/` da war: `docker compose up -d --force-recreate cube` |
 | Container werden beendet, Rechner sehr langsam | zu wenig Speicher für Colima: `colima stop`, dann `colima start --cpu 4 --memory 6` |
 | `Keine CSV unter s3://bronze/…` bei `silver-tables` | zuerst `bronze-upload` ausführen |
+| `env file … .env not found` oder `… set in .env` | `.env` fehlt oder ist unvollständig: `cp .env.example .env` (Schritt 3) |
 
 ## Beenden und aufräumen
 
